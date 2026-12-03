@@ -28,7 +28,7 @@ jobs:
     name: Build Site and Docs
     runs-on: ubuntu-latest
     container:
-      image: markdrew/lucli:latest
+      image: ${{ vars.DOCKER_IMAGE || 'markdrew/lucli' }}:latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

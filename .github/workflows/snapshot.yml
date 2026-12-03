@@ -1,0 +1,271 @@
+name: Snapshot
+
+# Every push to main publishes a snapshot, the same pattern as the Lucee extensions (one build per commit):
+#   - version  the X.Y.Z.N-SNAPSHOT in pom.xml (X.Y.Z = the upcoming release, N = build number), for example 0.7.0.12-SNAPSHOT
+#   - GitHub   the rolling "snapshot" prerelease (always the latest build of main)
+#   - R2       every snapshot, under the expiring prefix <LUCLI_R2_SNAPSHOT_PREFIX>/<version>/ (default lucli/snapshots/),
+#              plus <prefix>latest/. A lifecycle rule on that prefix removes them after 30 days. NOT uploaded to S3.
+#   - Docker   <DOCKER_IMAGE>:snapshot and <DOCKER_IMAGE>:<version>
+#   - bump     after a successful publish a "Set version to X.Y.Z.(N+1)-SNAPSHOT [skip ci]" commit moves pom.xml to the next
+#              build number, so the next push is a new version. No loop: that push is made with the workflow token (which
+#              starts no workflow run), carries [skip ci], and a run started by github-actions[bot] or by a
+#              "Set version to" commit is skipped anyway.
+# The build is the tip of main, not the pushed commit: runs are queued one at a time and a queued run then builds the
+# version that the run before it bumped to (a duplicate version is never published).
+# Releases never use this workflow or the R2 snapshot prefix, see release.yml.
+#
+# R2 settings (the same names as the other Lucee repos, normally organization level):
+#   variables R2_ENDPOINT, R2_BUCKET; secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY.
+#   Not set at all: the R2 upload is skipped with a warning. Partly set: the run fails.
+#   Optional variable LUCLI_R2_SNAPSHOT_PREFIX (default lucli/snapshots/).
+# Docker image: variable DOCKER_IMAGE (default markdrew/lucli), secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One publishing run at a time (snapshots and releases share the group), runs are never cancelled halfway.
+concurrency:
+  group: lucli-publish
+  cancel-in-progress: false
+
+jobs:
+  ci-verification:
+    name: CI Verification
+    # not for the version bump commit (or anything pushed by the workflow), and publishing only happens on main
+    if: >-
+      github.ref == 'refs/heads/main'
+      && github.actor != 'github-actions[bot]'
+      && !startsWith(github.event.head_commit.message, 'Set version to ')
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+      issues: write
+
+  publish-snapshot:
+    needs: ci-verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.VERSION }}
+    env:
+      DOCKER_IMAGE: ${{ vars.DOCKER_IMAGE || 'markdrew/lucli' }}
+    steps:
+      # the tip of main (see the header), the CI above verified the pushed commit
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: temurin
+
+      - name: Cache Maven dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2
+          key: ${{ runner.os }}-m2-21-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-m2-21-
+            ${{ runner.os }}-m2-
+
+      - name: Get the snapshot version
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION="$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tr -d '\r')"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?-SNAPSHOT$ ]]; then
+            echo "::error::[${VERSION}] in pom.xml is not X.Y.Z.N-SNAPSHOT (main must be at a development version)"
+            exit 1
+          fi
+          echo "Snapshot version ${VERSION} of $(git rev-parse --short HEAD)"
+          echo "VERSION=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build snapshot artifacts
+        run: ./scripts/build-artifacts.sh "${{ steps.version.outputs.VERSION }}"
+
+      - name: Publish rolling snapshot prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          set -euo pipefail
+          TAG="snapshot"
+          SHA="$(git rev-parse HEAD)"
+          SHORT_SHA="${SHA::7}"
+          TITLE="LuCLI Snapshot (main)"
+          NOTES="$(printf 'Automated snapshot binaries from main.\n\nVersion: %s\nCommit: %s\n\nThese assets are snapshot builds and may be unstable.\n' "$VERSION" "$SHA")"
+
+          # the rolling asset names (stable, no version in the name) plus the per-commit names
+          cd target
+          cp "lucli-${VERSION}-linux" lucli-snapshot-linux
+          cp "lucli-${VERSION}-macos" lucli-snapshot-macos
+          cp "lucli-${VERSION}.exe"   lucli-snapshot.exe
+          cp "lucli-${VERSION}.jar"   lucli-snapshot.jar
+          cp "lucli-${VERSION}-linux" "lucli-snapshot-${SHORT_SHA}-linux"
+          cp "lucli-${VERSION}-macos" "lucli-snapshot-${SHORT_SHA}-macos"
+          cp "lucli-${VERSION}.exe"   "lucli-snapshot-${SHORT_SHA}.exe"
+          cp "lucli-${VERSION}.jar"   "lucli-snapshot-${SHORT_SHA}.jar"
+          ASSETS=(lucli-snapshot-linux lucli-snapshot-macos lucli-snapshot.exe lucli-snapshot.jar
+                  "lucli-snapshot-${SHORT_SHA}-linux" "lucli-snapshot-${SHORT_SHA}-macos"
+                  "lucli-snapshot-${SHORT_SHA}.exe" "lucli-snapshot-${SHORT_SHA}.jar")
+          cd ..
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # "gh release edit --target" does not move an existing tag, so move it to this commit
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f sha="$SHA" -F force=true >/dev/null \
+              || echo "::warning::could not move the ${TAG} tag to ${SHA}"
+            gh release edit "$TAG" --title "$TITLE" --prerelease --notes "$NOTES"
+          else
+            gh release create "$TAG" --target "$SHA" --title "$TITLE" --prerelease --notes "$NOTES"
+          fi
+
+          gh release upload "$TAG" "${ASSETS[@]/#/target/}" --clobber
+
+          # the rolling release only keeps the assets of the latest commit
+          gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r NAME; do
+            case " ${ASSETS[*]} " in
+              *" $NAME "*) ;;
+              *) echo "removing old asset $NAME"; gh release delete-asset "$TAG" "$NAME" --yes ;;
+            esac
+          done
+
+      - name: Check R2 configuration
+        id: r2
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          MISSING=()
+          [ -n "$R2_ENDPOINT" ] || MISSING+=(vars.R2_ENDPOINT)
+          [ -n "$R2_BUCKET" ] || MISSING+=(vars.R2_BUCKET)
+          [ -n "$R2_ACCESS_KEY_ID" ] || MISSING+=(secrets.R2_ACCESS_KEY_ID)
+          [ -n "$R2_SECRET_ACCESS_KEY" ] || MISSING+=(secrets.R2_SECRET_ACCESS_KEY)
+          if [ "${#MISSING[@]}" -eq 4 ]; then
+            echo "::warning::R2 is not configured (R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY), skipping the R2 snapshot upload"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          elif [ "${#MISSING[@]}" -gt 0 ]; then
+            echo "::error::R2 is partly configured, missing: ${MISSING[*]}"
+            exit 1
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # R2 is S3 compatible. The expiring prefix is the only place a snapshot goes, a release never uses it.
+      - name: Upload snapshot to R2
+        if: steps.r2.outputs.enabled == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          SNAPSHOT_PREFIX: ${{ vars.LUCLI_R2_SNAPSHOT_PREFIX || 'lucli/snapshots/' }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 does not support the additional checksums newer AWS CLI versions send by default
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          PREFIX="${SNAPSHOT_PREFIX#/}"
+          [[ "$PREFIX" == */ ]] || PREFIX="${PREFIX}/"
+          case "$PREFIX" in
+            */snapshots/|*/snapshot/) ;;
+            *) echo "::error::LUCLI_R2_SNAPSHOT_PREFIX [${PREFIX}] must end in snapshots/ so the lifecycle rule can never hit releases"; exit 1 ;;
+          esac
+          cd target
+          for F in "lucli-${VERSION}-linux" "lucli-${VERSION}-macos" "lucli-${VERSION}.exe" "lucli-${VERSION}.jar" SHA256SUMS; do
+            aws s3 cp --endpoint-url "$R2_ENDPOINT" "$F" "s3://${R2_BUCKET}/${PREFIX}${VERSION}/${F}" --only-show-errors
+            echo "uploaded ${PREFIX}${VERSION}/${F}"
+          done
+          # latest/ always holds the newest snapshot (a fresh upload every time, so it never ages out)
+          for F in "lucli-${VERSION}-linux" "lucli-${VERSION}-macos" "lucli-${VERSION}.exe" "lucli-${VERSION}.jar" SHA256SUMS; do
+            LATEST="${F/${VERSION}/snapshot}"
+            aws s3 cp --endpoint-url "$R2_ENDPOINT" "$F" "s3://${R2_BUCKET}/${PREFIX}latest/${LATEST}" --only-show-errors
+          done
+          printf '%s\n' "$VERSION" > latest-version.txt
+          aws s3 cp --endpoint-url "$R2_ENDPOINT" latest-version.txt "s3://${R2_BUCKET}/${PREFIX}latest/version.txt" --only-show-errors
+          echo "uploaded ${PREFIX}latest/"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # target/lucli.jar was built by the build step above with the snapshot version
+      - name: Build and push Docker image (snapshot)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          platforms: |
+            linux/amd64
+            linux/arm64
+            linux/arm64/v8
+          tags: |
+            ${{ env.DOCKER_IMAGE }}:${{ steps.version.outputs.VERSION }}
+            ${{ env.DOCKER_IMAGE }}:snapshot
+
+  # Commit the next build number. Runs only after everything was published, one at a time (same concurrency group).
+  bump-version:
+    name: Bump to the next SNAPSHOT
+    needs: publish-snapshot
+    if: >-
+      github.event_name == 'push'
+      && github.ref == 'refs/heads/main'
+      && github.actor != 'github-actions[bot]'
+      && !startsWith(github.event.head_commit.message, 'Set version to ')
+      && !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: temurin
+
+      - name: Bump pom.xml to the next SNAPSHOT
+        env:
+          DEPLOYED_VERSION: ${{ needs.publish-snapshot.outputs.version }}
+        run: |
+          set -euo pipefail
+          # only if nobody bumped since the deploy (main moved on, a rerun, ...)
+          CURRENT="$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tr -d '\r')"
+          if [[ "$CURRENT" != "$DEPLOYED_VERSION" ]]; then
+            echo "main is at ${CURRENT}, deployed ${DEPLOYED_VERSION}: already bumped, nothing to do"
+            exit 0
+          fi
+          NEXT="$(./scripts/release.sh bump-snapshot-version "$CURRENT")"
+          echo "Bumping ${CURRENT} to ${NEXT}"
+          ./scripts/release.sh set-version "$NEXT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pom.xml
+          git commit -m "Set version to ${NEXT} [skip ci]"
+          for ATTEMPT in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            echo "push rejected (main moved), rebasing, attempt ${ATTEMPT}"
+            git fetch origin main
+            git rebase origin/main
+          done
+          echo "::error::could not push the version bump"; exit 1

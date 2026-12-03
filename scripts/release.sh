@@ -188,49 +188,116 @@ bump_version() {
     find . -name "pom.xml.versionsBackup" -delete
 }
 
-prepare_release() {
-    local current_version=$(get_current_version)
-    
-    if ! is_snapshot_version "$current_version"; then
-        log_error "Current version $current_version is not a SNAPSHOT. Cannot prepare release."
-        exit 1
-    fi
-    
-    # Remove -SNAPSHOT suffix for release version
-    local release_version=${current_version%-SNAPSHOT}
-    
-    log_info "Preparing release version: $release_version"
-    
+# Edits only the project's own <version> in pom.xml (no Maven plugin, no network).
+set_pom_version() {
+    local new_version=$1
     cd "$PROJECT_ROOT"
-    
-    # Set release version
-    mvn versions:set -DnewVersion="$release_version" -q
-    find . -name "pom.xml.versionsBackup" -delete
-    
-    log_success "Release version set to: $release_version"
-    echo
-    log_info "Next steps:"
-    echo "1. Review the changes: git diff"
-    echo "2. Commit the version change: git add pom.xml && git commit -m 'Prepare release $release_version'"
-    echo "3. Push to trigger release: git push"
-    echo "4. After release, run: $0 next-snapshot"
+    NEW_VERSION="$new_version" python3 - <<'PY'
+import os, re, sys
+p = "pom.xml"
+s = open(p, encoding="utf-8").read()
+pat = re.compile(r"(<artifactId>lucli</artifactId>\s*<version>)[^<]+(</version>)")
+if not pat.search(s):
+    sys.exit("project <version> not found in pom.xml")
+open(p, "w", encoding="utf-8").write(pat.sub(lambda m: m.group(1) + os.environ["NEW_VERSION"] + m.group(2), s, count=1))
+PY
+    log_success "pom.xml version set to: $(get_current_version)"
 }
 
-set_next_snapshot() {
-    local current_version=$(get_current_version)
-    
-    if is_snapshot_version "$current_version"; then
-        log_error "Current version $current_version is already a SNAPSHOT."
+# Moves the bullets under "## Unreleased" into the "## <version>" section (created when missing, merged into the
+# top of the section when it already exists, e.g. a version that was prepared in advance) and leaves "## Unreleased" empty.
+changelog_release() {
+    local release_version=$1
+    cd "$PROJECT_ROOT"
+    RELEASE_VERSION="$release_version" python3 - <<'PY'
+import os, re
+v = os.environ["RELEASE_VERSION"]
+p = "CHANGELOG.md"
+lines = open(p, encoding="utf-8").read().split("\n")
+def is_h2(l): return re.match(r"^##\s+", l) is not None
+try:
+    u = next(i for i, l in enumerate(lines) if re.match(r"^##\s+Unreleased\s*$", l))
+except StopIteration:
+    raise SystemExit("CHANGELOG.md has no '## Unreleased' section")
+end = next((i for i in range(u + 1, len(lines)) if is_h2(lines[i])), len(lines))
+entries = [l for l in lines[u + 1:end] if l.strip()]
+rest = lines[:u + 1] + [""] + lines[end:]
+if not entries:
+    print("No entries under ## Unreleased, CHANGELOG.md unchanged")
+    raise SystemExit(0)
+ex = next((i for i, l in enumerate(rest) if re.match(r"^##\s+" + re.escape(v) + r"\s*$", l)), None)
+if ex is not None:
+    rest[ex + 1:ex + 1] = entries
+else:
+    at = u + 2
+    rest[at:at] = ["## " + v] + entries + [""]
+open(p, "w", encoding="utf-8").write("\n".join(rest))
+print("Moved %d Unreleased entries to ## %s" % (len(entries), v))
+PY
+}
+
+# Development versions are X.Y.Z.N-SNAPSHOT: X.Y.Z is the upcoming release, N the build number (like the Lucee
+# extensions). Every push to main deploys the current one and bumps N.
+# Next development version after releasing <version>: (patch + 1).1-SNAPSHOT, unless a version (X.Y.Z or X.Y.Z.N) is given.
+next_snapshot_version() {
+    local release_version=$1
+    local requested=${2:-}
+    if [[ -n "$requested" ]]; then
+        requested=${requested%-SNAPSHOT}
+        if [[ "$requested" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "${requested}.1-SNAPSHOT"
+        elif [[ "$requested" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "${requested}-SNAPSHOT"
+        else
+            log_error "Invalid next version: $requested (expected X.Y.Z or X.Y.Z.N)"
+            exit 1
+        fi
+        return 0
+    fi
+    if ! [[ "$release_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+        log_error "Invalid release version: $release_version (expected X.Y.Z)"
         exit 1
     fi
-    
-    # Calculate next patch version as snapshot
+    echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1)).1-SNAPSHOT"
+}
+
+# Next build number: X.Y.Z.N-SNAPSHOT -> X.Y.Z.(N+1)-SNAPSHOT, and X.Y.Z-SNAPSHOT -> X.Y.Z.1-SNAPSHOT.
+bump_snapshot_version() {
+    local current=$1
+    if [[ "$current" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)-SNAPSHOT$ ]]; then
+        echo "${BASH_REMATCH[1]}.$((10#${BASH_REMATCH[2]} + 1))-SNAPSHOT"
+    elif [[ "$current" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-SNAPSHOT$ ]]; then
+        echo "${BASH_REMATCH[1]}.1-SNAPSHOT"
+    else
+        log_error "[$current] is not a X.Y.Z.N-SNAPSHOT version"
+        exit 1
+    fi
+}
+
+# Writes a copy of jreleaser.yml with the Homebrew tap and Scoop bucket repository overridden from the environment
+# (LUCLI_HOMEBREW_OWNER, LUCLI_HOMEBREW_REPO, LUCLI_SCOOP_OWNER, LUCLI_SCOOP_REPO; unset or empty keeps the file's value).
+jreleaser_config() {
+    local out=$1
     cd "$PROJECT_ROOT"
-    mvn build-helper:parse-version versions:set -DnewVersion=\${parsedVersion.majorVersion}.\${parsedVersion.minorVersion}.\${parsedVersion.nextIncrementalVersion}-SNAPSHOT -q
-    find . -name "pom.xml.versionsBackup" -delete
-    
-    local new_version=$(get_current_version)
-    log_success "Next development version set to: $new_version"
+    OUT_FILE="$out" python3 - <<'PY'
+import os, re
+s = open("jreleaser.yml", encoding="utf-8").read()
+def override(text, packager, owner, name):
+    m = re.search(r"(?m)^  " + packager + r":\n(?:    .*\n|\n)*?    repository:\n      owner: .*\n      name: .*\n", text)
+    if not m:
+        raise SystemExit("packagers." + packager + ".repository not found in jreleaser.yml")
+    block = m.group(0)
+    if owner:
+        block = re.sub(r"(      owner: ).*", lambda x: x.group(1) + owner, block, count=1)
+    if name:
+        block = re.sub(r"(      name: ).*", lambda x: x.group(1) + name, block, count=1)
+    return text[:m.start()] + block + text[m.end():]
+e = os.environ.get
+s = override(s, "brew", e("LUCLI_HOMEBREW_OWNER", ""), e("LUCLI_HOMEBREW_REPO", ""))
+s = override(s, "scoop", e("LUCLI_SCOOP_OWNER", ""), e("LUCLI_SCOOP_REPO", ""))
+open(os.environ["OUT_FILE"], "w", encoding="utf-8").write(s)
+PY
+    log_success "JReleaser config written to $out"
 }
 
 run_jreleaser() {
@@ -239,7 +306,7 @@ run_jreleaser() {
     current_version=$(get_current_version)
 
     if is_snapshot_version "$current_version"; then
-        log_error "Current version $current_version is a SNAPSHOT. Please run '$0 release' and commit/tag before running JReleaser."
+        log_error "Current version $current_version is a SNAPSHOT. Releases are made by the Release workflow; for a local run set a release version first: $0 set-version X.Y.Z"
         exit 1
     fi
 
@@ -276,11 +343,9 @@ check_status() {
     echo "Current version: $current_version"
     
     if is_snapshot_version "$current_version"; then
-        echo "Status: Development version (SNAPSHOT)"
-        echo "Ready for release: No"
+        echo "Status: Development version (SNAPSHOT), every push to main deploys it and bumps the build number"
     else
-        echo "Status: Release version"
-        echo "Ready for release: Yes"
+        echo "Status: Release version (main should normally be at a -SNAPSHOT version)"
     fi
     
     echo
@@ -304,45 +369,32 @@ show_help() {
     cat << EOF
 LuCLI Release Management Script
 
+Releases are made by the "Release" workflow (Actions > Release > Run workflow), see RELEASE_PROCESS.md.
+This script holds the helpers the workflows use, and a few for local use.
+
 Usage: $0 <command>
 
 Commands:
-    status                  Show current version and git status
-    suggest-bump            Suggest major/minor/patch from CHANGELOG.md Unreleased entries
-    suggest-bump-value      Output only suggested major/minor/patch value
-    unreleased-count        Output number of bullets under CHANGELOG.md ## Unreleased
-    bump <type>             Bump version (major, minor, patch)
-    release                 Prepare release version (remove SNAPSHOT)
-    next-snapshot           Set next development version (after release)
-    jreleaser-dry-run       Build binary and run JReleaser full-release in dry-run mode
-    jreleaser-release       Build binary and run JReleaser full-release (actual release)
-    
+    status                       Show current version and git status
+    suggest-bump                 Suggest major/minor/patch from CHANGELOG.md Unreleased entries
+    suggest-bump-value           Output only suggested major/minor/patch value
+    unreleased-count             Output number of bullets under CHANGELOG.md ## Unreleased
+    bump <type>                  Bump to the next major/minor/patch -SNAPSHOT version
+    set-version <version>        Set the pom.xml version (used by the Snapshot and Release workflows)
+    changelog-release <version>  Move the ## Unreleased entries into ## <version>
+    bump-snapshot-version <version>
+                                 Print the next build number: 0.7.0.1-SNAPSHOT -> 0.7.0.2-SNAPSHOT
+    next-snapshot-version <release-version> [next-version]
+                                 Print the development version after a release (patch + 1, .1-SNAPSHOT, unless next-version is given)
+    jreleaser-config <file>      Write jreleaser.yml with the Homebrew/Scoop repositories overridden from LUCLI_* env vars
+    jreleaser-dry-run            Run JReleaser full-release in dry-run mode (needs a non-SNAPSHOT pom version)
+    jreleaser-release            Run JReleaser full-release (actual release, normally done by the workflow)
+
 Examples:
-    $0 status                        # Check current status
-    $0 suggest-bump                  # Recommend bump based on changelog entries
-    $0 bump patch                   # Bump to next patch version
-    $0 release                      # Prepare for release
-    $0 jreleaser-dry-run           # Validate JReleaser config without publishing
-    $0 jreleaser-release           # Perform a full JReleaser release
-    $0 next-snapshot               # Set next development version
-
-Typical Release Workflow:
-    1. $0 bump patch               # or minor/major
-    2. Make your changes and commit them
-    3. $0 release                  # Remove SNAPSHOT suffix
-    4. git add pom.xml && git commit -m "Prepare release X.X.X"
-    5. git push                    # Optional: push tags/commits
-    6. export JRELEASER_GITHUB_TOKEN=...   # Ensure GitHub token is set
-    7. $0 jreleaser-release        # Run JReleaser full-release
-    8. $0 next-snapshot           # Set next development version
-    9. git add pom.xml && git commit -m "Prepare for next development iteration"
-   10. git push
-
-Notes:
-    - JReleaser requires a non-SNAPSHOT version in pom.xml
-    - JReleaser uses JRELEASER_GITHUB_TOKEN for authentication
-    - The auto-release workflow will only create a release for non-SNAPSHOT versions
-    - Each release includes binaries for Linux, macOS, and Windows
+    $0 suggest-bump                  # Recommend the next version from the changelog entries
+    $0 next-snapshot-version 0.7.0   # prints 0.7.1.1-SNAPSHOT
+    $0 bump-snapshot-version 0.7.1.1-SNAPSHOT   # prints 0.7.1.2-SNAPSHOT
+    $0 set-version 0.7.0-SNAPSHOT
 EOF
 }
 
@@ -361,7 +413,7 @@ case "${1:-}" in
         print_unreleased_count
         ;;
     bump)
-        if [ -z "$2" ]; then
+        if [ -z "${2:-}" ]; then
             log_error "Version type required: major, minor, or patch"
             exit 1
         fi
@@ -370,11 +422,40 @@ case "${1:-}" in
         new_version=$(get_current_version)
         log_success "Version bumped from $current_version to $new_version"
         ;;
-    release)
-        prepare_release
+    set-version)
+        if [ -z "${2:-}" ]; then
+            log_error "Version required, e.g. $0 set-version 0.7.0"
+            exit 1
+        fi
+        set_pom_version "$2"
         ;;
-    next-snapshot)
-        set_next_snapshot
+    jreleaser-config)
+        if [ -z "${2:-}" ]; then
+            log_error "Output file required, e.g. $0 jreleaser-config target/jreleaser-run.yml"
+            exit 1
+        fi
+        jreleaser_config "$2"
+        ;;
+    changelog-release)
+        if [ -z "${2:-}" ]; then
+            log_error "Version required, e.g. $0 changelog-release 0.7.0"
+            exit 1
+        fi
+        changelog_release "$2"
+        ;;
+    bump-snapshot-version)
+        if [ -z "${2:-}" ]; then
+            log_error "Version required, e.g. $0 bump-snapshot-version 0.7.0.1-SNAPSHOT"
+            exit 1
+        fi
+        bump_snapshot_version "$2"
+        ;;
+    next-snapshot-version)
+        if [ -z "${2:-}" ]; then
+            log_error "Release version required, e.g. $0 next-snapshot-version 0.7.0"
+            exit 1
+        fi
+        next_snapshot_version "$2" "${3:-}"
         ;;
     jreleaser-dry-run)
         run_jreleaser "true"

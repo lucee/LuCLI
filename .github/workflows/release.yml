@@ -1,13 +1,95 @@
 name: Release
 
+# A release is a manual run of this workflow (Actions > Release > Run workflow), like the Lucee extensions.
+# Input: the release version X.Y.Z (and optionally the next development version, default patch + 1).
+# The run, in order:
+#   1. validates the version (X.Y.Z, tag vX.Y.Z and GitHub release do not exist yet), then runs the full CI
+#   2. commits the release version: pom.xml = X.Y.Z, CHANGELOG.md "## Unreleased" entries moved to "## X.Y.Z"
+#   3. builds jar, launchers, exe, deb and checksums, and checks that the jar reports X.Y.Z
+#   4. tags vX.Y.Z on that commit, then JReleaser publishes the GitHub Release, the Homebrew formula and the Scoop manifest
+#   5. pushes the Docker image X.Y.Z and latest
+#   6. commits the next X.Y.Z.1-SNAPSHOT version to main, [skip ci] (release commit and next-version commit are pushed together;
+#      when main moved during the run only the changelog move and the next version are re-applied on top of it)
+# "dry_run" does everything up to and including the build, runs JReleaser with --dry-run and builds the Docker image
+# without pushing. It creates no tag, no release and no commit on main, and may run from any branch.
+# A release never touches R2 or the expiring snapshot prefix (see snapshot.yml); LuCLI is never published to Maven Central.
+#
+# Repository settings:
+#   secrets   JRELEASER_GITHUB_TOKEN (or HOMEBREW_TAP_TOKEN), optional JRELEASER_HOMEBREW_GITHUB_TOKEN and JRELEASER_SCOOP_GITHUB_TOKEN:
+#             tokens that can write to the Homebrew tap and the Scoop bucket repositories
+#             DOCKERHUB_USERNAME, DOCKERHUB_TOKEN
+#   variables (all optional) HOMEBREW_TAP_OWNER / HOMEBREW_TAP_REPO (default cybersonic/homebrew-tap),
+#             SCOOP_BUCKET_OWNER / SCOOP_BUCKET_REPO (default cybersonic/scoop-bucket), DOCKER_IMAGE (default markdrew/lucli)
+#   github-actions[bot] must be allowed to push to main (the commit of the next version).
+
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version X.Y.Z, for example 0.7.0'
+        required: true
+        type: string
+      next_version:
+        description: 'Next development version X.Y.Z (becomes X.Y.Z.1-SNAPSHOT). Empty: release version + 1 patch'
+        required: false
+        type: string
+      dry_run:
+        description: 'Dry run: build and run JReleaser with --dry-run, no tag, release, push or commit'
+        required: false
+        type: boolean
+        default: false
+
+# one publishing run at a time, snapshots and releases share the group; a release is never cancelled halfway
+concurrency:
+  group: lucli-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      next_version: ${{ steps.check.outputs.next_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the inputs
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_NEXT: ${{ inputs.next_version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          VERSION="${INPUT_VERSION#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::[${INPUT_VERSION}] is not a release version (X.Y.Z)"; exit 1
+          fi
+          if [[ "$DRY_RUN" != "true" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::A release runs from main (this run is on ${GITHUB_REF}); use dry_run to test another branch"; exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null || gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::v${VERSION} already exists (tag or GitHub release)"; exit 1
+          fi
+          NEXT="$(./scripts/release.sh next-snapshot-version "$VERSION" "$INPUT_NEXT")"
+          UNRELEASED="$(./scripts/release.sh unreleased-count)"
+          echo "Releasing ${VERSION}, next development version ${NEXT}, ${UNRELEASED} Unreleased changelog entries"
+          if [[ "$UNRELEASED" -eq 0 ]] && ! grep -qE "^##[[:space:]]+${VERSION//./\\.}[[:space:]]*$" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no Unreleased entries and no '## ${VERSION}' section, nothing to release"; exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "next_version=${NEXT}" >> "$GITHUB_OUTPUT"
+
   ci-verification:
     name: CI Verification
+    needs: validate
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -15,12 +97,18 @@ jobs:
       pull-requests: write
       issues: write
 
-  publish:
-    needs: ci-verification
+  release:
+    name: Release ${{ needs.validate.outputs.version }}
+    needs: [validate, ci-verification]
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: write
-    
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      NEXT_VERSION: ${{ needs.validate.outputs.next_version }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      DOCKER_IMAGE: ${{ vars.DOCKER_IMAGE || 'markdrew/lucli' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,81 +128,93 @@ jobs:
             ${{ runner.os }}-m2-21-
             ${{ runner.os }}-m2-
 
-      - name: Get version
-        id: version
+      - name: Commit the release version
         run: |
-          VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
-          if [[ "$VERSION" == *"-SNAPSHOT" ]]; then
-            echo "is_snapshot=true" >> $GITHUB_OUTPUT
-          else
-            echo "is_snapshot=false" >> $GITHUB_OUTPUT
-          fi
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "START_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          ./scripts/release.sh set-version "$VERSION"
+          ./scripts/release.sh changelog-release "$VERSION"
+          git add pom.xml CHANGELOG.md
+          git commit -m "Release ${VERSION}"
+          git log --stat -1
 
-      - name: Check if tag exists
-        id: tag_check
-        if: steps.version.outputs.is_snapshot == 'false' && github.event_name == 'workflow_dispatch'
+      - name: Build the release artifacts
         run: |
-          VERSION="${{ steps.version.outputs.VERSION }}"
-          if git rev-parse "v$VERSION" >/dev/null 2>&1; then
-            echo "exists=true" >> $GITHUB_OUTPUT
-          else
-            echo "exists=false" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          ./scripts/build-artifacts.sh "$VERSION" --deb
+          REPORTED="$(java -jar target/lucli.jar --version-short | tail -1 | tr -d '\r')"
+          if [[ "$REPORTED" != "$VERSION" ]]; then
+            echo "::error::the built jar reports [${REPORTED}], expected [${VERSION}]"; exit 1
           fi
 
-      - name: Build artifacts for JReleaser
-        if: steps.version.outputs.is_snapshot == 'false' && github.event_name == 'workflow_dispatch' && steps.tag_check.outputs.exists == 'false'
+      - name: Tag the release commit
+        if: inputs.dry_run != true
         run: |
-          mvn -DskipTests=true clean package -Pwindows-exe
-          cat src/bin/lucli.sh target/lucli.jar > target/lucli
-          chmod +x target/lucli
-          ./scripts/build-deb.sh target/lucli "${{ steps.version.outputs.VERSION }}"
-          rm -f target/lucli-windows.zip
-          zip -j target/lucli-windows.zip target/lucli.exe
-          # Legacy asset names (released as files.artifacts in jreleaser.yml).
-          # Every release up to v0.3.17 shipped these names and downstream
-          # consumers (Wheels CI, Homebrew formulas, Scoop manifests, the
-          # bootstrap installer) pin them.
-          VERSION="${{ steps.version.outputs.VERSION }}"
-          cp target/lucli     "target/lucli-$VERSION-linux"
-          cp target/lucli     "target/lucli-$VERSION-macos"
-          cp target/lucli.exe "target/lucli-$VERSION.exe"
-          cp target/lucli.jar "target/lucli-$VERSION.jar"
+          set -euo pipefail
+          git tag -a "v${VERSION}" -m "LuCLI ${VERSION}"
+          git push origin "refs/tags/v${VERSION}"
 
       - name: Publish GitHub release, Homebrew tap, and Scoop bucket with JReleaser
-        if: steps.version.outputs.is_snapshot == 'false' && github.event_name == 'workflow_dispatch' && steps.tag_check.outputs.exists == 'false'
         env:
-          JRELEASER_GITHUB_TOKEN: ${{ secrets.JRELEASER_GITHUB_TOKEN || secrets.HOMEBREW_TAP_TOKEN }}
+          JRELEASER_GITHUB_TOKEN: ${{ secrets.JRELEASER_GITHUB_TOKEN || secrets.HOMEBREW_TAP_TOKEN || github.token }}
           JRELEASER_HOMEBREW_GITHUB_TOKEN: ${{ secrets.JRELEASER_HOMEBREW_GITHUB_TOKEN || secrets.HOMEBREW_TAP_TOKEN || secrets.JRELEASER_GITHUB_TOKEN }}
           JRELEASER_SCOOP_GITHUB_TOKEN: ${{ secrets.JRELEASER_SCOOP_GITHUB_TOKEN || secrets.JRELEASER_GITHUB_TOKEN || secrets.HOMEBREW_TAP_TOKEN }}
-        run: mvn -DskipTests=true -Djreleaser.config.file=jreleaser.yml jreleaser:full-release
-
-      - name: Build JAR for Docker image
-        if: steps.version.outputs.is_snapshot == 'false' && github.event_name == 'workflow_dispatch' && steps.tag_check.outputs.exists == 'false'
-        run: mvn -DskipTests=true package
+          LUCLI_HOMEBREW_OWNER: ${{ vars.HOMEBREW_TAP_OWNER }}
+          LUCLI_HOMEBREW_REPO: ${{ vars.HOMEBREW_TAP_REPO }}
+          LUCLI_SCOOP_OWNER: ${{ vars.SCOOP_BUCKET_OWNER }}
+          LUCLI_SCOOP_REPO: ${{ vars.SCOOP_BUCKET_REPO }}
+        run: |
+          set -euo pipefail
+          # jreleaser.yml with the tap and bucket repositories from the repository variables applied
+          ./scripts/release.sh jreleaser-config target/jreleaser-run.yml
+          ARGS=()
+          [[ "$DRY_RUN" == "true" ]] && ARGS+=(-Djreleaser.dry.run=true)
+          mvn -B -DskipTests=true -Djreleaser.config.file=target/jreleaser-run.yml "${ARGS[@]}" jreleaser:full-release
 
       - name: Set up Docker Buildx
-        if: steps.version.outputs.is_snapshot == 'false' && github.event_name == 'workflow_dispatch' && steps.tag_check.outputs.exists == 'false'
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to Docker Hub
-        if: steps.version.outputs.is_snapshot == 'false' && github.event_name == 'workflow_dispatch' && steps.tag_check.outputs.exists == 'false'
+        if: inputs.dry_run != true
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # target/lucli.jar was built by the build step above with the release version
       - name: Build and push Docker image
-        if: steps.version.outputs.is_snapshot == 'false' && github.event_name == 'workflow_dispatch' && steps.tag_check.outputs.exists == 'false'
         uses: docker/build-push-action@v5
         with:
           context: .
           file: ./Dockerfile
-          push: true
+          push: ${{ inputs.dry_run != true }}
           platforms: |
             linux/amd64
             linux/arm64
             linux/arm64/v8
           tags: |
-            markdrew/lucli:${{ steps.version.outputs.VERSION }}
-            markdrew/lucli:latest
+            ${{ env.DOCKER_IMAGE }}:${{ env.VERSION }}
+            ${{ env.DOCKER_IMAGE }}:latest
+
+      - name: Commit the next development version to main
+        if: inputs.dry_run != true
+        run: |
+          set -euo pipefail
+          ./scripts/release.sh set-version "$NEXT_VERSION"
+          git add pom.xml
+          git commit -m "Set version to ${NEXT_VERSION} [skip ci]"
+          git fetch origin main
+          if [[ "$(git rev-parse origin/main)" == "$START_SHA" ]]; then
+            echo "main did not move, pushing the release commit and the next version"
+            git push origin HEAD:main
+          else
+            echo "::warning::main moved during the release, re-applying the changelog move and the next version on top of it"
+            git checkout -q -B next-version origin/main
+            ./scripts/release.sh changelog-release "$VERSION"
+            ./scripts/release.sh set-version "$NEXT_VERSION"
+            git add pom.xml CHANGELOG.md
+            git commit -m "Set version to ${NEXT_VERSION} after release ${VERSION} [skip ci]"
+            git push origin HEAD:main
+          fi

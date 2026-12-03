@@ -72,7 +72,8 @@ EOF
 }
 
 @test "issue #71: release workflow invokes jreleaser with explicit config file" {
-    run grep -F 'mvn -DskipTests=true -Djreleaser.config.file=jreleaser.yml jreleaser:full-release' "${LUCLI_ROOT_DIR}/.github/workflows/release.yml"
+    # the workflow runs a copy of jreleaser.yml with the tap/bucket repository variables applied
+    run grep -F -e '-Djreleaser.config.file=target/jreleaser-run.yml' "${LUCLI_ROOT_DIR}/.github/workflows/release.yml"
     assert_success
 }
 

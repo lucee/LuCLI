@@ -11,7 +11,7 @@ This guide covers the expected workflow for proposing changes.
 ## Local Setup
 ```bash
 # Clone your fork/repository
-git clone https://github.com/cybersonic/LuCLI.git
+git clone https://github.com/lucee/LuCLI.git
 cd LuCLI
 
 # Build project JAR
