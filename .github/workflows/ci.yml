@@ -2,12 +2,23 @@ name: CI
 
 # A push to main is verified by the Snapshot workflow (snapshot.yml), which calls this workflow before it publishes,
 # so main is not listed under push here (it would run the whole matrix twice per commit).
+# Snapshot calls this workflow with include_macos=false: macOS jobs still run on pull requests, but a GitHub
+# macOS runner shortage cannot turn the Snapshot run red or skip the publish and the version bump.
 on:
   push:
     branches: [ master, develop ]
   pull_request:
     branches: [ main, master ]
   workflow_call:
+    inputs:
+      include_macos:
+        description: >
+          Run macOS jobs. The Snapshot workflow sets this to false so a missing
+          macOS runner cannot fail CI verification and skip the publish and the version bump.
+          Pull requests, Release, and a manual CI run keep the default (true).
+        type: boolean
+        required: false
+        default: true
   workflow_dispatch:
 
 jobs:
@@ -25,7 +36,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # include_macos is false only when Snapshot calls this workflow (toJSON avoids empty==false on pull_request).
+        os: ${{ toJSON(inputs.include_macos) == 'false' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]') }}
         java: [21]
     
     steps:
@@ -89,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ toJSON(inputs.include_macos) == 'false' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest", "macos-latest"]') }}
         java: [21]
     
     steps:
@@ -161,7 +173,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ toJSON(inputs.include_macos) == 'false' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]') }}
         java: [21]
     
     steps:
