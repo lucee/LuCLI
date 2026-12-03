@@ -32,7 +32,7 @@ cat src/bin/lucli.sh target/lucli.jar > target/lucli
 chmod +x target/lucli
 
 rm -f target/lucli-windows.zip
-(cd target && python3 -m zipfile -c lucli-windows.zip lucli.exe)
+zip -q -j target/lucli-windows.zip target/lucli.exe
 
 cp target/lucli     "target/lucli-${VERSION}-linux"
 cp target/lucli     "target/lucli-${VERSION}-macos"
