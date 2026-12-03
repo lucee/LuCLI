@@ -1,11 +1,14 @@
 name: CI
 
+# A push to main is verified by the Snapshot workflow (snapshot.yml), which calls this workflow before it publishes,
+# so main is not listed under push here (it would run the whole matrix twice per commit).
 on:
   push:
-    branches: [ main, master, develop ]
+    branches: [ master, develop ]
   pull_request:
     branches: [ main, master ]
   workflow_call:
+  workflow_dispatch:
 
 jobs:
   # ==================================================
@@ -204,23 +207,40 @@ jobs:
   # ==================================================
   # Published APT Repository Smoke Test
   # ==================================================
+  # Informational only: it must never gate a snapshot or a release. It checks the published apt repository, which does
+  # not exist until the APT feature is set up (APT_GPG_PRIVATE_KEY, see static.yml), so it is skipped while the signing
+  # key is not published. Once the repository is live a failure shows up here but does not fail the workflow.
   apt-install-smoke:
     name: APT Install Smoke (Ubuntu)
     runs-on: ubuntu-latest
+    continue-on-error: true
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     steps:
+    - name: Check that the apt repository is published
+      id: apt
+      run: |
+        if curl -fsSL --retry 2 -o /dev/null https://lucli.dev/apt/gpg.key; then
+          echo "published=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice::https://lucli.dev/apt/gpg.key is not available (apt repository not published), skipping the apt smoke test"
+          echo "published=false" >> "$GITHUB_OUTPUT"
+        fi
+
     - name: Install apt prerequisites
+      if: steps.apt.outputs.published == 'true'
       run: |
         sudo apt-get update
         sudo apt-get install -y curl ca-certificates gnupg
 
     - name: Configure LuCLI apt source
+      if: steps.apt.outputs.published == 'true'
       run: |
         curl -fsSL https://lucli.dev/apt/gpg.key | sudo tee /usr/share/keyrings/lucli-archive-keyring.asc >/dev/null
         echo "deb [arch=amd64 signed-by=/usr/share/keyrings/lucli-archive-keyring.asc] https://lucli.dev/apt stable main" | sudo tee /etc/apt/sources.list.d/lucli.list >/dev/null
         sudo apt-get update
 
     - name: Install and verify lucli from apt
+      if: steps.apt.outputs.published == 'true'
       run: |
         sudo apt-get install -y lucli
         lucli --version

@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-REPO="${LUCLI_REPO:-cybersonic/LuCLI}"
+REPO="${LUCLI_REPO:-lucee/LuCLI}"
 BIN_NAME="lucli"
 INSTALL_DIR="${LUCLI_INSTALL_DIR:-}"
 REQUESTED_VERSION="${LUCLI_VERSION:-latest}"
