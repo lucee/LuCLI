@@ -39,6 +39,10 @@ jobs:
       && github.actor != 'github-actions[bot]'
       && !startsWith(github.event.head_commit.message, 'Set version to ')
     uses: ./.github/workflows/ci.yml
+    with:
+      # macOS still runs on pull requests. Omitting it here means a runner shortage cannot
+      # fail this reusable workflow, which would skip the snapshot publish and the version bump.
+      include_macos: false
     permissions:
       contents: read
       checks: write
