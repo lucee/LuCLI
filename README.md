@@ -269,7 +269,7 @@ LuCLI stores configuration in `~/.lucli/`:
 ```
 
 ### Download locations and checksums
-Lucee downloads (Express zip, `lucee` / `lucee-light` / `lucee-zero` jars) are verified against the published checksum while they download; a mismatch fails the download and deletes the file. The download location, the version list location and the checksum mode (`warn` by default, `strict` or `off`) are configurable through system properties, environment variables (`LUCLI_LUCEE_DOWNLOAD_URL`, `LUCLI_LUCEE_VERSION_LIST_URL`, `LUCLI_LUCEE_MAVEN_URL`, `LUCLI_DOWNLOAD_CHECKSUM`) or the `downloads` block in `~/.lucli/settings.json`. See [Download Locations and Checksums](content/docs/050_server-configuration/045_download-locations-and-checksums.md).
+LuCLI builds its own runtime from Tomcat on Maven Central (default 11.0.29) and the Lucee loader jar on the Lucee Maven repository, and verifies each download against the published checksum. The minimum Lucee version is 6.2.0.0. Lucee 6.2.x on Tomcat 11 uses the Jakarta wrapper servlet classes and the javax servlet API jars; Lucee 7+ is Jakarta-native. The Maven repositories, the Tomcat version and the checksum mode (`warn` by default, `strict` or `off`) are configurable through system properties, environment variables (`LUCLI_LUCEE_MAVEN_URL`, `LUCLI_MAVEN_CENTRAL_URL`, `LUCLI_TOMCAT_VERSION`, `LUCLI_DOWNLOAD_CHECKSUM`) or the `downloads` block in `~/.lucli/settings.json`. See [Download Locations and Checksums](content/docs/050_server-configuration/045_download-locations-and-checksums.md).
 
 ### Project Configuration (lucee.json)
 ```json

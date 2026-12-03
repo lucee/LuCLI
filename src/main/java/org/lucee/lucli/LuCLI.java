@@ -100,7 +100,7 @@ import picocli.CommandLine.Spec;
         "  lucli script.cfs arg1 arg2      # Execute CFML script with arguments",
         "  lucli myscript.lucli            # Execute a LuCLI command script",
         "  lucli cfml 'now()'              # Execute CFML expression",
-        "  lucli server start --version 6.2.2.91  # Start server with specific Lucee version",
+        "  lucli server start --version 7.1.2.195  # Start server with specific Lucee version",
         "  lucli modules list              # List available modules",
         "  lucli system                    # Show system command help",
         "  lucli system inspect --lucee    # Print Lucee CFConfig as formatted JSON",
@@ -1178,7 +1178,7 @@ public class LuCLI implements Callable<Integer> {
      * 
      * Examples:
      *   getVersionInfo(false) -> "LuCLI 0.1.207-SNAPSHOT"
-     *   getVersionInfo(true)  -> "LuCLI 0.1.207-SNAPSHOT\nLucee Version: 6.2.2.91\nJava Version: openjdk 21.0.5 2024-10-15 LTS"
+     *   getVersionInfo(true)  -> "LuCLI 0.1.207-SNAPSHOT\nLucee Version: 7.1.2.195\nJava Version: openjdk 21.0.5 2024-10-15 LTS"
      */
     public static String getVersionInfo(boolean includeLucee) {
         StringBuilder info = new StringBuilder();

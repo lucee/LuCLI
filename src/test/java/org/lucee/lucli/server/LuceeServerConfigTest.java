@@ -149,7 +149,7 @@ public class LuceeServerConfigTest {
         assertNotNull(config.environments);
         // New lucee block should be populated by default
         assertNotNull(config.lucee);
-        assertEquals("7.0.4.34", config.lucee.version);
+        assertEquals("7.1.2.195", config.lucee.version);
         assertEquals("standard", config.lucee.variant);
         assertFalse(config.urlRewrite.enabled,
             "URL rewrite should be disabled by default unless explicitly enabled");
@@ -320,7 +320,7 @@ public class LuceeServerConfigTest {
         config.lucee = null;
         config.version = null;
 
-        assertEquals("7.0.4.34", LuceeServerConfig.getLuceeVersion(config));
+        assertEquals("7.1.2.195", LuceeServerConfig.getLuceeVersion(config));
     }
 
     @Test
@@ -367,27 +367,48 @@ public class LuceeServerConfigTest {
 
         assertFalse(LuceeServerConfig.isLuceeVersionAtLeast("6.0.4.10", 6, 1));
         assertFalse(LuceeServerConfig.isLuceeVersionAtLeast("5.4.6.9", 6, 1));
+
+        assertTrue(LuceeServerConfig.isLuceeVersionAtLeast("6.2.0.0", "6.2.0.0"));
+        assertTrue(LuceeServerConfig.isLuceeVersionAtLeast("6.2.2.91", "6.2.0.0"));
+        assertTrue(LuceeServerConfig.isLuceeVersionAtLeast("6.2.0.0-RC", "6.2.0.0"));
+        assertTrue(LuceeServerConfig.isLuceeVersionAtLeast("7.1.2.195", "6.2.0.0"));
+        assertFalse(LuceeServerConfig.isLuceeVersionAtLeast("6.1.8.29", "6.2.0.0"));
+        assertFalse(LuceeServerConfig.isLuceeVersionAtLeast("6.0.4.10", "6.2.0.0"));
+        assertFalse(LuceeServerConfig.isLuceeVersionAtLeast("5.4.6.9", "6.2.0.0"));
     }
 
     @Test
-    void validateLuceeVersionSupportForRuntime_rejectsSub61() {
+    void validateLuceeVersionSupportForRuntime_rejectsBelowMinimum() {
         IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
-                LuceeServerConfig.validateLuceeVersionSupportForRuntime("6.0.4.10", "lucee-express"));
+                LuceeServerConfig.validateLuceeVersionSupportForRuntime("6.1.8.29", "lucee-express"));
 
-        assertTrue(ex.getMessage().contains("6.0.4.10"));
+        assertTrue(ex.getMessage().contains("6.1.8.29"));
         assertTrue(ex.getMessage().contains(LuceeServerConfig.MIN_SUPPORTED_LUCEE_VERSION));
     }
 
     @Test
-    void validateLuceeVersionSupportForRuntime_accepts61AndAbove() {
+    void validateLuceeVersionSupportForRuntime_acceptsMinimumAndAbove() {
         assertDoesNotThrow(() ->
-                LuceeServerConfig.validateLuceeVersionSupportForRuntime("6.1.0.0", "lucee-express"));
+                LuceeServerConfig.validateLuceeVersionSupportForRuntime("6.2.0.0", "lucee-express"));
         assertDoesNotThrow(() ->
-                LuceeServerConfig.validateLuceeVersionSupportForRuntime("7.0.1.100-RC", "tomcat"));
+                LuceeServerConfig.validateLuceeVersionSupportForRuntime("6.2.2.91", "lucee-express"));
+        assertDoesNotThrow(() ->
+                LuceeServerConfig.validateLuceeVersionSupportForRuntime("7.1.2.195", "tomcat"));
+        assertDoesNotThrow(() ->
+                LuceeServerConfig.validateLuceeVersionSupportForRuntime("8.0.0.1-SNAPSHOT", "tomcat"));
     }
 
     @Test
-    void validateCfConfigSupport_rejectsSub61WhenCfConfigDefined() throws IOException {
+    void needsJavaxServletApi_onlyForLucee62() {
+        assertTrue(LuceeServerConfig.needsJavaxServletApi("6.2.0.0"));
+        assertTrue(LuceeServerConfig.needsJavaxServletApi("6.2.2.91"));
+        assertFalse(LuceeServerConfig.needsJavaxServletApi("7.0.0.0"));
+        assertFalse(LuceeServerConfig.needsJavaxServletApi("7.1.2.195"));
+        assertFalse(LuceeServerConfig.needsJavaxServletApi("6.1.8.29"));
+    }
+
+    @Test
+    void validateCfConfigSupport_rejectsBelowMinimumWhenCfConfigDefined() throws IOException {
         LuceeServerConfig.ServerConfig config = new LuceeServerConfig.ServerConfig();
         LuceeServerConfig.setLuceeVersion(config, "6.0.4.10");
         config.configuration = new com.fasterxml.jackson.databind.ObjectMapper()
@@ -1817,7 +1838,7 @@ public class LuceeServerConfigTest {
         String luceeJson = """
             {
                 "name": "placeholder-test",
-                "lucee": { "version": "6.2.2.91" },
+                "lucee": { "version": "7.1.2.195" },
                 "configuration": {
                     "datasources": {
                         "devdb": {
@@ -1845,7 +1866,7 @@ public class LuceeServerConfigTest {
         String luceeJson = """
             {
                 "name": "write-test",
-                "lucee": { "version": "6.2.2.91" },
+                "lucee": { "version": "7.1.2.195" },
                 "configuration": {
                     "datasources": {
                         "testds": {

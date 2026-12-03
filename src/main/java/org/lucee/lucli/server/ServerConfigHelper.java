@@ -138,9 +138,7 @@ public class ServerConfigHelper {
             
             // Final fallback to hardcoded versions
             return filterSupportedVersions(Arrays.asList(
-                "7.0.0.346", "7.0.0.145", "7.0.0.090",
-                "6.2.2.91", "6.2.1.75", "6.2.0.66", "6.1.8.29", 
-                "6.1.7.25", "6.1.6.16", "6.0.4.10", "5.4.5.17"
+                DownloadSettings.DEFAULT_LUCEE_VERSION, "7.1.2.191", "7.0.1.100-RC"
             ));
         }
     }
@@ -541,24 +539,14 @@ public class ServerConfigHelper {
      * Fetch versions from the Lucee update API
      */
     private List<String> fetchVersionsFromAPI() throws IOException, InterruptedException {
-        String apiUrl = DownloadSettings.load().getVersionListUrl();
-        
-        HttpClient client = HttpClient.newHttpClient();
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(apiUrl))
-                .timeout(java.time.Duration.ofSeconds(30))
-                .header("Accept", "application/json")
-                .header("User-Agent", "LuCLI/1.0")
-                .GET()
-                .build();
-        
-        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        
-        if (response.statusCode() != 200) {
-            throw new IOException("Failed to fetch versions: HTTP " + response.statusCode());
+        DownloadSettings downloads = DownloadSettings.load();
+        String apiUrl = downloads.luceeMetadataUrl();
+        MavenRepository repo = new MavenRepository(downloads.getMavenUrl());
+        String xml = repo.fetchText(apiUrl);
+        if (xml == null) {
+            throw new IOException("Failed to fetch Lucee versions from " + apiUrl);
         }
-        
-        return parseVersionsFromResponse(response.body());
+        return MavenRepository.sortVersions(MavenRepository.parseVersions(xml));
     }
     
     /**
@@ -590,8 +578,8 @@ public class ServerConfigHelper {
     private boolean cacheIsFromConfiguredSource(Path cacheFile) {
         try {
             JsonNode source = new ObjectMapper().readTree(Files.readString(cacheFile)).get("source");
-            String cached = source != null && source.isTextual() ? source.asText() : DownloadSettings.DEFAULT_VERSION_LIST_URL;
-            return cached.equals(DownloadSettings.load().getVersionListUrl());
+            String cached = source != null && source.isTextual() ? source.asText() : "";
+            return cached.equals(DownloadSettings.load().luceeMetadataUrl());
         } catch (Exception e) {
             return false;
         }
@@ -629,7 +617,7 @@ public class ServerConfigHelper {
         Map<String, Object> cacheData = new HashMap<>();
         cacheData.put("versions", versions);
         cacheData.put("lastUpdated", System.currentTimeMillis());
-        cacheData.put("source", DownloadSettings.load().getVersionListUrl());
+        cacheData.put("source", DownloadSettings.load().luceeMetadataUrl());
         
         String jsonContent = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(cacheData);
         Files.writeString(cacheFile, jsonContent, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);

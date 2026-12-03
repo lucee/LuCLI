@@ -28,7 +28,7 @@ class ArtifactDownloader {
     private final ArtifactChecksums checksums;
 
     ArtifactDownloader(DownloadSettings settings) {
-        this(settings, new ArtifactChecksums(settings));
+        this(settings, new ArtifactChecksums());
     }
 
     ArtifactDownloader(DownloadSettings settings, ArtifactChecksums checksums) {
@@ -46,7 +46,7 @@ class ArtifactDownloader {
         DownloadSettings.ChecksumMode mode = settings.getChecksumMode();
         ArtifactChecksums.Expected expected = null;
         if (mode != DownloadSettings.ChecksumMode.OFF) {
-            Optional<ArtifactChecksums.Expected> found = checksums.find(version, fileName, variant, url);
+            Optional<ArtifactChecksums.Expected> found = checksums.find(url);
             if (found.isPresent()) {
                 expected = found.get();
             } else if (mode == DownloadSettings.ChecksumMode.STRICT) {

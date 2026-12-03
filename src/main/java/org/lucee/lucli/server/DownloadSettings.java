@@ -7,16 +7,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.lucee.lucli.Settings;
 
 /**
- * Where LuCLI downloads Lucee from, where it looks up the list of available
- * versions, and how strictly downloads are verified.
+ * Where LuCLI downloads Lucee and Tomcat from, and how strictly those
+ * downloads are verified.
  *
  * <p>Every option can be set in three places. The first one that has a value wins:</p>
  * <ol>
- *   <li>a Java system property (e.g. {@code -Dlucli.lucee.downloadUrl=...})</li>
- *   <li>an environment variable (e.g. {@code LUCLI_LUCEE_DOWNLOAD_URL})</li>
+ *   <li>a Java system property (e.g. {@code -Dlucli.lucee.mavenUrl=...})</li>
+ *   <li>an environment variable (e.g. {@code LUCLI_LUCEE_MAVEN_URL})</li>
  *   <li>the {@code downloads} block in {@code ~/.lucli/settings.json}</li>
  * </ol>
- * <p>If none is set the official Lucee locations are used.</p>
  */
 public final class DownloadSettings {
 
@@ -50,40 +49,40 @@ public final class DownloadSettings {
         }
     }
 
-    public static final String DEFAULT_DOWNLOAD_URL = "https://cdn.lucee.org";
-    public static final String DEFAULT_VERSION_LIST_URL = "https://update.lucee.org/rest/update/provider/list";
     public static final String DEFAULT_MAVEN_URL = "https://maven.lucee-services.com";
+    public static final String DEFAULT_MAVEN_CENTRAL_URL = "https://repo1.maven.org/maven2";
+    public static final String DEFAULT_TOMCAT_VERSION = "11.0.29";
+    public static final String DEFAULT_LUCEE_VERSION = "7.1.2.195";
 
-    static final String PROP_DOWNLOAD_URL = "lucli.lucee.downloadUrl";
-    static final String ENV_DOWNLOAD_URL = "LUCLI_LUCEE_DOWNLOAD_URL";
-    static final String PROP_VERSION_LIST_URL = "lucli.lucee.versionListUrl";
-    static final String ENV_VERSION_LIST_URL = "LUCLI_LUCEE_VERSION_LIST_URL";
     static final String PROP_MAVEN_URL = "lucli.lucee.mavenUrl";
     static final String ENV_MAVEN_URL = "LUCLI_LUCEE_MAVEN_URL";
+    static final String PROP_MAVEN_CENTRAL_URL = "lucli.maven.centralUrl";
+    static final String ENV_MAVEN_CENTRAL_URL = "LUCLI_MAVEN_CENTRAL_URL";
+    static final String PROP_TOMCAT_VERSION = "lucli.tomcat.version";
+    static final String ENV_TOMCAT_VERSION = "LUCLI_TOMCAT_VERSION";
     static final String PROP_CHECKSUM = "lucli.download.checksum";
     static final String ENV_CHECKSUM = "LUCLI_DOWNLOAD_CHECKSUM";
 
-    private final String downloadUrl;
-    private final String versionListUrl;
     private final String mavenUrl;
+    private final String mavenCentralUrl;
+    private final String tomcatVersion;
     private final ChecksumMode checksumMode;
 
-    DownloadSettings(String downloadUrl, String versionListUrl, String mavenUrl, ChecksumMode checksumMode) {
-        this.downloadUrl = stripTrailingSlash(downloadUrl);
-        this.versionListUrl = versionListUrl;
+    DownloadSettings(String mavenUrl, String mavenCentralUrl, String tomcatVersion, ChecksumMode checksumMode) {
         this.mavenUrl = stripTrailingSlash(mavenUrl);
+        this.mavenCentralUrl = stripTrailingSlash(mavenCentralUrl);
+        this.tomcatVersion = tomcatVersion;
         this.checksumMode = checksumMode;
     }
 
     /** The defaults, ignoring system properties, environment variables and settings.json. */
     public static DownloadSettings defaults() {
-        return new DownloadSettings(DEFAULT_DOWNLOAD_URL, DEFAULT_VERSION_LIST_URL, DEFAULT_MAVEN_URL, ChecksumMode.WARN);
+        return new DownloadSettings(DEFAULT_MAVEN_URL, DEFAULT_MAVEN_CENTRAL_URL, DEFAULT_TOMCAT_VERSION, ChecksumMode.WARN);
     }
 
     /** Resolve from system properties, environment variables and {@code ~/.lucli/settings.json}. */
     public static DownloadSettings load() {
         JsonNode[] block = new JsonNode[1];
-        // settings.json is only read when something is not already set by a property or env var.
         Function<String, String> settingsLookup = key -> {
             try {
                 if (block[0] == null) {
@@ -103,9 +102,9 @@ public final class DownloadSettings {
                                     Function<String, String> env,
                                     Function<String, String> settings) {
         return new DownloadSettings(
-            pick(props, PROP_DOWNLOAD_URL, env, ENV_DOWNLOAD_URL, settings, "baseUrl", DEFAULT_DOWNLOAD_URL),
-            pick(props, PROP_VERSION_LIST_URL, env, ENV_VERSION_LIST_URL, settings, "versionListUrl", DEFAULT_VERSION_LIST_URL),
             pick(props, PROP_MAVEN_URL, env, ENV_MAVEN_URL, settings, "mavenUrl", DEFAULT_MAVEN_URL),
+            pick(props, PROP_MAVEN_CENTRAL_URL, env, ENV_MAVEN_CENTRAL_URL, settings, "mavenCentralUrl", DEFAULT_MAVEN_CENTRAL_URL),
+            pick(props, PROP_TOMCAT_VERSION, env, ENV_TOMCAT_VERSION, settings, "tomcatVersion", DEFAULT_TOMCAT_VERSION),
             ChecksumMode.parse(pick(props, PROP_CHECKSUM, env, ENV_CHECKSUM, settings, "checksum", "warn")));
     }
 
@@ -123,50 +122,40 @@ public final class DownloadSettings {
         return value == null || value.isBlank() ? fallback : value.trim();
     }
 
-    private static String stripTrailingSlash(String url) {
+    static String stripTrailingSlash(String url) {
         String result = url;
-        while (result.endsWith("/")) {
+        while (result != null && result.endsWith("/")) {
             result = result.substring(0, result.length() - 1);
         }
         return result;
-    }
-
-    /** True when the Lucee download location is not the official one. */
-    public boolean isCustomDownloadUrl() {
-        return !DEFAULT_DOWNLOAD_URL.equals(downloadUrl);
-    }
-
-    /**
-     * Base URL for Lucee downloads. May contain {@code {version}}, which is replaced with the
-     * Lucee version (useful for locations that keep one directory per version).
-     */
-    public String getDownloadUrl() {
-        return downloadUrl;
-    }
-
-    public String getVersionListUrl() {
-        return versionListUrl;
     }
 
     public String getMavenUrl() {
         return mavenUrl;
     }
 
+    public String getMavenCentralUrl() {
+        return mavenCentralUrl;
+    }
+
+    public String getTomcatVersion() {
+        return tomcatVersion;
+    }
+
     public ChecksumMode getChecksumMode() {
         return checksumMode;
     }
 
-    /** URL of a file below the download location, e.g. {@code lucee-express-6.2.2.91.zip}. */
-    public String downloadUrlFor(String fileName, String version) {
-        return downloadUrl.replace("{version}", version) + "/" + fileName;
+    /** Metadata URL for the Lucee core artifact, used as the version list. */
+    public String luceeMetadataUrl() {
+        return mavenUrl + "/org/lucee/lucee/maven-metadata.xml";
     }
 
-    public String expressFileName(String version) {
-        return "lucee-express-" + version + ".zip";
-    }
-
-    /** File name of a loader jar; {@code variant} is {@code standard}, {@code light} or {@code zero}. */
-    public String jarFileName(String version, String variant) {
+    /**
+     * File name used in the local jar cache. Kept as {@code lucee-light-VERSION.jar}
+     * (not the Maven classifier name) so already-cached files keep working.
+     */
+    public String localJarFileName(String version, String variant) {
         return "standard".equals(variant) ? "lucee-" + version + ".jar" : "lucee-" + variant + "-" + version + ".jar";
     }
 }

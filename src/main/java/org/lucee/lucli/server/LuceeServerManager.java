@@ -225,7 +225,7 @@ public class LuceeServerManager {
         }
     }
     
-    private static final String DEFAULT_VERSION = "6.2.2.91";
+    private static final String DEFAULT_VERSION = DownloadSettings.DEFAULT_LUCEE_VERSION;
     private static final String LUCEE_WARMUP_ENV_KEY = "LUCEE_ENABLE_WARMUP";
     private static final String LUCEE_WARMUP_ENV_VALUE = "true";
     private static final String LUCEE_WARMUP_JVM_ARG_PREFIX = "-Dlucee.enable.warmup=";
@@ -2291,30 +2291,10 @@ public class LuceeServerManager {
         LuceeServerConfig.validateLuceeVersionSupportForRuntime(version, "lucee-express");
         Path versionDir = expressDir.resolve(version);
         
-        if (Files.exists(versionDir)) {
-            // Already downloaded
-            return versionDir;
-        }
-        
-        // Download and extract Lucee Express
         DownloadSettings downloads = DownloadSettings.load();
-        String zipName = downloads.expressFileName(version);
-        String downloadUrl = downloads.downloadUrlFor(zipName, version);
-        Path zipFile = expressDir.resolve(zipName);
-        
-        System.out.println("Downloading Lucee Express " + version + "...");
-        new ArtifactDownloader(downloads).download(version, zipName, null, downloadUrl, zipFile, true);
-        
-        System.out.println("Extracting Lucee Express...");
-        extractZipFile(zipFile, versionDir);
-        
-        // Set execute permissions on shell scripts
-        setExecutePermissions(versionDir);
-        
-        // Clean up zip file
-        Files.deleteIfExists(zipFile);
-        
-        return versionDir;
+        Path cacheDir = lucliHome.resolve("cache").resolve("tomcat");
+        return new LucliRuntimeAssembler(downloads, expressDir, jarsDir, cacheDir)
+                .ensureRuntime(version);
     }
 
     /**
@@ -2339,19 +2319,9 @@ public class LuceeServerManager {
         }
 
         DownloadSettings downloads = DownloadSettings.load();
-        String jarFileName = downloads.jarFileName(effectiveVersion, effectiveVariant);
-        String downloadUrl = downloads.downloadUrlFor(jarFileName, effectiveVersion);
-
-        Path jarPath = jarsDir.resolve(jarFileName);
-        if (Files.exists(jarPath)) {
-            // Already downloaded
-            return jarPath;
-        }
-
-        System.out.println("Downloading Lucee " + effectiveVariant + " JAR " + effectiveVersion + "...");
-        new ArtifactDownloader(downloads).download(effectiveVersion, jarFileName, effectiveVariant, downloadUrl, jarPath, true);
-
-        return jarPath;
+        Path cacheDir = lucliHome.resolve("cache").resolve("tomcat");
+        return new LucliRuntimeAssembler(downloads, expressDir, jarsDir, cacheDir)
+                .ensureLuceeJar(effectiveVersion, effectiveVariant);
     }
     
     /**

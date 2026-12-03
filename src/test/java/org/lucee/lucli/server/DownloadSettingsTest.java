@@ -18,74 +18,58 @@ class DownloadSettingsTest {
     private static final Function<String, String> NONE = key -> null;
 
     @Test
-    void defaultsPointAtTheOfficialLocations() {
+    void defaultsPointAtMavenAndPinnedTomcat() {
         DownloadSettings s = DownloadSettings.resolve(NONE, NONE, NONE);
 
-        assertEquals(DownloadSettings.DEFAULT_DOWNLOAD_URL, s.getDownloadUrl());
-        assertEquals(DownloadSettings.DEFAULT_VERSION_LIST_URL, s.getVersionListUrl());
         assertEquals(DownloadSettings.DEFAULT_MAVEN_URL, s.getMavenUrl());
+        assertEquals(DownloadSettings.DEFAULT_MAVEN_CENTRAL_URL, s.getMavenCentralUrl());
+        assertEquals(DownloadSettings.DEFAULT_TOMCAT_VERSION, s.getTomcatVersion());
         assertEquals(DownloadSettings.ChecksumMode.WARN, s.getChecksumMode());
-        assertFalse(s.isCustomDownloadUrl());
+        assertEquals("https://maven.lucee-services.com/org/lucee/lucee/maven-metadata.xml", s.luceeMetadataUrl());
     }
 
     @Test
     void systemPropertyBeatsEnvironmentBeatsSettings() {
-        Function<String, String> props = lookup(Map.of(DownloadSettings.PROP_DOWNLOAD_URL, "https://props.example/lucee"));
+        Function<String, String> props = lookup(Map.of(
+                DownloadSettings.PROP_MAVEN_URL, "https://props.example/maven",
+                DownloadSettings.PROP_TOMCAT_VERSION, "11.0.1"));
         Function<String, String> env = lookup(Map.of(
-                DownloadSettings.ENV_DOWNLOAD_URL, "https://env.example/lucee",
-                DownloadSettings.ENV_MAVEN_URL, "https://env.example/maven"));
+                DownloadSettings.ENV_MAVEN_URL, "https://env.example/maven",
+                DownloadSettings.ENV_MAVEN_CENTRAL_URL, "https://env.example/central"));
         Function<String, String> settings = lookup(Map.of(
-                "baseUrl", "https://settings.example/lucee",
                 "mavenUrl", "https://settings.example/maven",
-                "versionListUrl", "https://settings.example/versions"));
+                "mavenCentralUrl", "https://settings.example/central",
+                "tomcatVersion", "10.1.0"));
 
         DownloadSettings s = DownloadSettings.resolve(props, env, settings);
 
-        assertEquals("https://props.example/lucee", s.getDownloadUrl());
-        assertEquals("https://env.example/maven", s.getMavenUrl());
-        assertEquals("https://settings.example/versions", s.getVersionListUrl());
-        assertTrue(s.isCustomDownloadUrl());
+        assertEquals("https://props.example/maven", s.getMavenUrl());
+        assertEquals("https://env.example/central", s.getMavenCentralUrl());
+        assertEquals("11.0.1", s.getTomcatVersion());
     }
 
     @Test
     void blankValuesFallThroughToTheNextSource() {
-        Function<String, String> props = lookup(Map.of(DownloadSettings.PROP_DOWNLOAD_URL, "  "));
-        Function<String, String> env = lookup(Map.of(DownloadSettings.ENV_DOWNLOAD_URL, "https://env.example"));
+        Function<String, String> props = lookup(Map.of(DownloadSettings.PROP_MAVEN_URL, "  "));
+        Function<String, String> env = lookup(Map.of(DownloadSettings.ENV_MAVEN_URL, "https://env.example/maven"));
 
-        assertEquals("https://env.example", DownloadSettings.resolve(props, env, NONE).getDownloadUrl());
+        assertEquals("https://env.example/maven", DownloadSettings.resolve(props, env, NONE).getMavenUrl());
     }
 
     @Test
     void trailingSlashesAreRemoved() {
-        Function<String, String> props = lookup(Map.of(DownloadSettings.PROP_DOWNLOAD_URL, "https://mirror.example/lucee//"));
+        Function<String, String> props = lookup(Map.of(DownloadSettings.PROP_MAVEN_URL, "https://mirror.example/maven//"));
 
-        DownloadSettings s = DownloadSettings.resolve(props, NONE, NONE);
-
-        assertEquals("https://mirror.example/lucee", s.getDownloadUrl());
-        assertEquals("https://mirror.example/lucee/lucee-light-7.1.2.191.jar",
-                s.downloadUrlFor(s.jarFileName("7.1.2.191", "light"), "7.1.2.191"));
+        assertEquals("https://mirror.example/maven", DownloadSettings.resolve(props, NONE, NONE).getMavenUrl());
     }
 
     @Test
-    void versionPlaceholderInTheBaseUrlIsReplaced() {
-        Function<String, String> props = lookup(Map.of(
-                DownloadSettings.PROP_DOWNLOAD_URL, "https://github.com/lucee/Lucee/releases/download/{version}"));
-
-        DownloadSettings s = DownloadSettings.resolve(props, NONE, NONE);
-
-        assertEquals("https://github.com/lucee/Lucee/releases/download/6.2.2.91/lucee-express-6.2.2.91.zip",
-                s.downloadUrlFor(s.expressFileName("6.2.2.91"), "6.2.2.91"));
-    }
-
-    @Test
-    void fileNamesFollowTheOfficialDownloadLayout() {
+    void localJarFileNamesKeepTheCacheLayout() {
         DownloadSettings s = DownloadSettings.defaults();
 
-        assertEquals("lucee-express-6.2.2.91.zip", s.expressFileName("6.2.2.91"));
-        assertEquals("lucee-6.2.2.91.jar", s.jarFileName("6.2.2.91", "standard"));
-        assertEquals("lucee-light-6.2.2.91.jar", s.jarFileName("6.2.2.91", "light"));
-        assertEquals("lucee-zero-6.2.2.91.jar", s.jarFileName("6.2.2.91", "zero"));
-        assertEquals("https://cdn.lucee.org/lucee-6.2.2.91.jar", s.downloadUrlFor("lucee-6.2.2.91.jar", "6.2.2.91"));
+        assertEquals("lucee-7.1.2.195.jar", s.localJarFileName("7.1.2.195", "standard"));
+        assertEquals("lucee-light-7.1.2.195.jar", s.localJarFileName("7.1.2.195", "light"));
+        assertEquals("lucee-zero-7.1.2.195.jar", s.localJarFileName("7.1.2.195", "zero"));
     }
 
     @Test

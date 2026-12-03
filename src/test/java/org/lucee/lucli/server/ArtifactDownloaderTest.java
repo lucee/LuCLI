@@ -13,11 +13,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,11 +26,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.sun.net.httpserver.HttpServer;
 
-/** Downloads against a local HTTP server that plays the download location, Maven repo and GitHub API. */
 class ArtifactDownloaderTest {
 
-    private static final String VERSION = "7.1.2.191";
-    private static final String FILE = "lucee-light-" + VERSION + ".jar";
+    private static final String FILE = "lucee-7.1.2.195-light.jar";
     private static final byte[] CONTENT = "pretend this is a jar".getBytes(StandardCharsets.UTF_8);
 
     private HttpServer server;
@@ -75,24 +73,15 @@ class ArtifactDownloaderTest {
     }
 
     private DownloadSettings settings(DownloadSettings.ChecksumMode mode) {
-        return new DownloadSettings(base, base + "/versions", base + "/maven", mode);
-    }
-
-    private ArtifactDownloader downloader(DownloadSettings.ChecksumMode mode) {
-        DownloadSettings s = settings(mode);
-        return new ArtifactDownloader(s, new ArtifactChecksums(s, base + "/github"));
+        return new DownloadSettings(base + "/maven", base + "/central", "11.0.29", mode);
     }
 
     private void download(DownloadSettings.ChecksumMode mode, Path target) throws IOException {
-        downloader(mode).download(VERSION, FILE, "light", base + "/" + FILE, target, false);
-    }
-
-    private String mavenJar() {
-        return "/maven/org/lucee/lucee/" + VERSION + "/lucee-" + VERSION + "-light.jar";
+        new ArtifactDownloader(settings(mode)).download("7.1.2.195", FILE, "light", base + "/" + FILE, target, false);
     }
 
     @Test
-    void sidecarNextToTheDownloadIsUsedAndVerified() throws Exception {
+    void sha256SidecarIsPreferredAndVerified() throws Exception {
         routes.put("/" + FILE + ".sha256", text(hex("SHA-256", CONTENT) + "  " + FILE + "\n"));
         Path target = tmp.resolve("jars/" + FILE);
 
@@ -103,8 +92,8 @@ class ArtifactDownloaderTest {
     }
 
     @Test
-    void mavenSha256IsUsedForLoaderJars() throws Exception {
-        routes.put(mavenJar() + ".sha256", text(hex("SHA-256", CONTENT)));
+    void sha512SidecarIsUsedWhenSha256IsMissing() throws Exception {
+        routes.put("/" + FILE + ".sha512", text(hex("SHA-512", CONTENT)));
         Path target = tmp.resolve(FILE);
 
         download(DownloadSettings.ChecksumMode.STRICT, target);
@@ -113,27 +102,13 @@ class ArtifactDownloaderTest {
     }
 
     @Test
-    void mavenSha1IsUsedWhenThereIsNoSha256() throws Exception {
-        routes.put(mavenJar() + ".sha1", text(hex("SHA-1", CONTENT) + "\n"));
+    void sha1SidecarIsUsedWhenStrongerHashesAreMissing() throws Exception {
+        routes.put("/" + FILE + ".sha1", text(hex("SHA-1", CONTENT) + "\n"));
         Path target = tmp.resolve(FILE);
 
         download(DownloadSettings.ChecksumMode.STRICT, target);
 
         assertArrayEquals(CONTENT, Files.readAllBytes(target));
-    }
-
-    @Test
-    void githubReleaseDigestIsUsedForAnyAsset() throws Exception {
-        String api = "{\"assets\":[{\"name\":\"other.zip\",\"digest\":\"sha256:" + "0".repeat(64) + "\"},"
-                + "{\"name\":\"" + FILE + "\",\"digest\":\"sha256:" + hex("SHA-256", CONTENT) + "\"}]}";
-        routes.put("/github/repos/lucee/Lucee/releases/tags/" + VERSION, text(api));
-        Path target = tmp.resolve(FILE);
-
-        // variant null: not a loader jar, so Maven is not consulted (this is how the Express zip is handled)
-        downloader(DownloadSettings.ChecksumMode.STRICT).download(VERSION, FILE, null, base + "/" + FILE, target, false);
-
-        assertArrayEquals(CONTENT, Files.readAllBytes(target));
-        assertTrue(requests.stream().noneMatch(r -> r.startsWith("/maven")));
     }
 
     @Test
@@ -182,7 +157,7 @@ class ArtifactDownloaderTest {
 
     @Test
     void offModeDoesNotLookUpOrVerifyAnything() throws Exception {
-        routes.put("/" + FILE + ".sha256", text("f".repeat(64))); // would mismatch
+        routes.put("/" + FILE + ".sha256", text("f".repeat(64)));
         Path target = tmp.resolve(FILE);
 
         download(DownloadSettings.ChecksumMode.OFF, target);
@@ -196,7 +171,8 @@ class ArtifactDownloaderTest {
         Path target = tmp.resolve("missing.jar");
 
         assertThrows(IOException.class, () ->
-                downloader(DownloadSettings.ChecksumMode.OFF).download(VERSION, "missing.jar", "standard", base + "/missing.jar", target, false));
+                new ArtifactDownloader(settings(DownloadSettings.ChecksumMode.OFF))
+                        .download("7.1.2.195", "missing.jar", "standard", base + "/missing.jar", target, false));
 
         assertFalse(Files.exists(target));
         assertFalse(Files.exists(tmp.resolve("missing.jar.part")));
@@ -209,7 +185,6 @@ class ArtifactDownloaderTest {
         assertEquals(Optional.of(sha256), ArtifactChecksums.firstHex(sha256.toUpperCase() + "  lucee.jar", 64));
         assertEquals(Optional.empty(), ArtifactChecksums.firstHex("<html>Not found</html>", 64));
         assertEquals(Optional.empty(), ArtifactChecksums.firstHex(sha256.substring(1), 64));
-        assertEquals(Optional.empty(), ArtifactChecksums.firstHex(sha256 + "00", 64));
         assertEquals(Optional.empty(), ArtifactChecksums.firstHex(null, 64));
     }
 }

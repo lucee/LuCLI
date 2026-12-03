@@ -23,13 +23,13 @@ lucli server start --prewarm
 
 LuCLI resolves your runtime from `lucee.json` and then:
 
-- **Lucee Express runtime**: downloads/caches Lucee Express to `~/.lucli/express/<version>/`
+- **Lucee Express runtime**: builds/caches LuCLI's own runtime (Tomcat + Lucee jar) under `~/.lucli/express/<version>/`
 - **External Tomcat/Jetty runtime**: downloads/caches Lucee JARs to `~/.lucli/jars/`
-- **Docker runtime**: reports that no Lucee Express/JAR download is required
+- **Docker runtime**: reports that no Lucee runtime download is required
 
 `--prewarm` exits without starting a server process.
 
-Downloads are verified against the published checksum, and the download location is configurable. See [Download Locations and Checksums](../download-locations-and-checksums/).
+Downloads come from Maven and are verified against the published checksum. See [Download Locations and Checksums](../download-locations-and-checksums/).
 
 ## Lucee Express (Default)
 

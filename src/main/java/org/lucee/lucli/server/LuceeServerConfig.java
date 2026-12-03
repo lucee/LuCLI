@@ -47,7 +47,7 @@ public class LuceeServerConfig {
         /**
          * @deprecated Top-level "version" now refers to the app/project version.
          * Lucee engine version should be specified under the "lucee" block:
-         * {@code "lucee": { "version": "7.0.4.34" }}.
+         * {@code "lucee": { "version": "7.1.2.195" }}.
          * This field is kept for backward-compatible deserialization of legacy
          * lucee.json files. Use {@link LuceeServerConfig#getLuceeVersion(ServerConfig)}
          * to obtain the effective Lucee engine version.
@@ -58,7 +58,7 @@ public class LuceeServerConfig {
         /**
          * Lucee engine configuration (version and variant).
          * New-format lucee.json files should use this block:
-         * {@code "lucee": { "version": "7.0.4.34", "variant": "standard" }}
+         * {@code "lucee": { "version": "7.1.2.195", "variant": "standard" }}
          */
         public LuceeEngineConfig lucee;
         /**
@@ -293,10 +293,10 @@ public class LuceeServerConfig {
      */
     public static class LuceeEngineConfig {
         /**
-         * Lucee engine version (e.g. "7.0.4.34", "7.0.0.346-RC").
+         * Lucee engine version (e.g. "7.1.2.195", "7.0.0.346-RC").
          * Classifiers like -RC or -SNAPSHOT are part of this string.
          */
-        public String version = "7.0.4.34";
+        public String version = DownloadSettings.DEFAULT_LUCEE_VERSION;
 
         /**
          * Lucee JAR variant: "standard" (default), "light", or "zero".
@@ -471,9 +471,7 @@ public class LuceeServerConfig {
             java.util.regex.Pattern.compile("^\\d+\\.\\d+\\.\\d+\\.\\d+.*$");
     private static final java.util.regex.Pattern LEADING_NUMERIC_VERSION_PART =
             java.util.regex.Pattern.compile("^(\\d+)");
-    public static final String MIN_SUPPORTED_LUCEE_VERSION = "6.1.0.0";
-    private static final int MIN_SUPPORTED_LUCEE_MAJOR = 6;
-    private static final int MIN_SUPPORTED_LUCEE_MINOR = 1;
+    public static final String MIN_SUPPORTED_LUCEE_VERSION = "6.2.0.0";
     private static final java.util.regex.Pattern INTEGER_LITERAL_PATTERN =
             java.util.regex.Pattern.compile("^[+-]?\\d+$");
 
@@ -541,7 +539,7 @@ public class LuceeServerConfig {
      */
     public static String getLuceeVersion(ServerConfig config) {
         if (config == null) {
-            return "7.0.4.34";
+            return DownloadSettings.DEFAULT_LUCEE_VERSION;
         }
         if (config.lucee != null && config.lucee.version != null
                 && !config.lucee.version.trim().isEmpty()) {
@@ -552,7 +550,7 @@ public class LuceeServerConfig {
         if (legacy != null && !legacy.trim().isEmpty() && LUCEE_VERSION_PATTERN.matcher(legacy.trim()).matches()) {
             return legacy.trim();
         }
-        return "7.0.4.34";
+        return DownloadSettings.DEFAULT_LUCEE_VERSION;
     }
 
     /**
@@ -597,7 +595,7 @@ public class LuceeServerConfig {
      *   - "7.0.1.100-RC"  -> [7,0,1,100]
      *   - "6.1"           -> [6,1,0,0]
      */
-    private static int[] parseLuceeVersionParts(String version) {
+    public static int[] parseLuceeVersionParts(String version) {
         int[] parts = new int[] {0, 0, 0, 0};
         if (version == null || version.trim().isEmpty()) {
             return parts;
@@ -647,7 +645,33 @@ public class LuceeServerConfig {
      * Whether this Lucee version is within LuCLI's supported runtime floor.
      */
     public static boolean isLuceeVersionSupportedForLucli(String version) {
-        return isLuceeVersionAtLeast(version, MIN_SUPPORTED_LUCEE_MAJOR, MIN_SUPPORTED_LUCEE_MINOR);
+        return isLuceeVersionAtLeast(version, MIN_SUPPORTED_LUCEE_VERSION);
+    }
+
+    /**
+     * Compare a Lucee version against a minimum such as {@code 6.2.0.0}.
+     * Classifiers ({@code -RC}, {@code -SNAPSHOT}, ...) on the same numeric
+     * version are treated as meeting the floor.
+     */
+    public static boolean isLuceeVersionAtLeast(String version, String minimum) {
+        int[] actual = parseLuceeVersionParts(version);
+        int[] required = parseLuceeVersionParts(minimum);
+        for (int i = 0; i < 4; i++) {
+            if (actual[i] != required[i]) {
+                return actual[i] > required[i];
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Lucee 6.2.x is still javax internally, so on Tomcat 11 it needs the Jakarta
+     * wrapper servlet classes and the javax servlet API jars on the classpath.
+     * Lucee 7.0 and newer are Jakarta-native and do not need those jars.
+     */
+    public static boolean needsJavaxServletApi(String version) {
+        return isLuceeVersionSupportedForLucli(version)
+                && !isLuceeVersionAtLeast(version, "7.0.0.0");
     }
 
     /**
@@ -667,8 +691,8 @@ public class LuceeServerConfig {
             "❌ Lucee " + effectiveVersion + " is below LuCLI's supported cutoff.\n" +
             "   Runtime: " + normalizedRuntime + "\n" +
             "   Minimum supported Lucee version: " + MIN_SUPPORTED_LUCEE_VERSION + "\n\n" +
-            "Versions below 6.1 are not supported because Lucee Express availability\n" +
-            "and LuCLI feature/config parity are not guaranteed."
+            "Versions below " + MIN_SUPPORTED_LUCEE_VERSION + " are not supported.\n" +
+            "Lucee 6.2 and newer can run on Tomcat 11 (6.2 uses the Jakarta wrapper servlet classes)."
         );
     }
 
@@ -704,7 +728,7 @@ public class LuceeServerConfig {
         throw new IllegalStateException(
             "❌ .CFConfig integration is not supported for Lucee " + effectiveVersion + ".\n" +
             "   Minimum supported Lucee version for .CFConfig features: " + MIN_SUPPORTED_LUCEE_VERSION + "\n" +
-            "   Remove 'configuration'/'configurationFile' or upgrade to Lucee 6.1+."
+            "   Remove 'configuration'/'configurationFile' or upgrade to Lucee " + MIN_SUPPORTED_LUCEE_VERSION + "."
         );
     }
 
