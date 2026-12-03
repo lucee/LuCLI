@@ -44,7 +44,7 @@ lucli server start
 On first run, LuCLI will:
 
 - Create a default `lucee.json` configuration if one doesn’t exist.
-- Download the selected Lucee Express distribution (if not cached).
+- Download the selected Lucee Express distribution (if not cached) and verify its checksum. The download location is configurable, see [Download Locations and Checksums](../download-locations-and-checksums/).
 - Provision a Tomcat/Lucee server instance under `~/.lucli/servers/<name>`.
 
 It will look something like this (paths will vary based on your OS and project location):

@@ -29,6 +29,8 @@ LuCLI resolves your runtime from `lucee.json` and then:
 
 `--prewarm` exits without starting a server process.
 
+Downloads are verified against the published checksum, and the download location is configurable. See [Download Locations and Checksums](../download-locations-and-checksums/).
+
 ## Lucee Express (Default)
 
 Lucee Express bundles Tomcat and Lucee together in a single download. This is the default runtime and requires no configuration.

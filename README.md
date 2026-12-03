@@ -268,6 +268,9 @@ LuCLI stores configuration in `~/.lucli/`:
 └── express/               # Lucee Express downloads
 ```
 
+### Download locations and checksums
+Lucee downloads (Express zip, `lucee` / `lucee-light` / `lucee-zero` jars) are verified against the published checksum while they download; a mismatch fails the download and deletes the file. The download location, the version list location and the checksum mode (`warn` by default, `strict` or `off`) are configurable through system properties, environment variables (`LUCLI_LUCEE_DOWNLOAD_URL`, `LUCLI_LUCEE_VERSION_LIST_URL`, `LUCLI_LUCEE_MAVEN_URL`, `LUCLI_DOWNLOAD_CHECKSUM`) or the `downloads` block in `~/.lucli/settings.json`. See [Download Locations and Checksums](content/docs/050_server-configuration/045_download-locations-and-checksums.md).
+
 ### Project Configuration (lucee.json)
 ```json
 {

@@ -109,7 +109,7 @@ public class ServerConfigHelper {
             if (!bypassCache && Files.exists(cacheFile)) {
                 // Check if cache is recent (less than 24 hours old)
                 long cacheAge = System.currentTimeMillis() - Files.getLastModifiedTime(cacheFile).toMillis();
-                if (cacheAge < 24 * 60 * 60 * 1000) { // 24 hours in milliseconds
+                if (cacheAge < 24 * 60 * 60 * 1000 && cacheIsFromConfiguredSource(cacheFile)) { // 24 hours in milliseconds
                     return filterSupportedVersions(loadVersionsFromCache(cacheFile));
                 }
             }
@@ -541,7 +541,7 @@ public class ServerConfigHelper {
      * Fetch versions from the Lucee update API
      */
     private List<String> fetchVersionsFromAPI() throws IOException, InterruptedException {
-        String apiUrl = "https://update.lucee.org/rest/update/provider/list";
+        String apiUrl = DownloadSettings.load().getVersionListUrl();
         
         HttpClient client = HttpClient.newHttpClient();
         HttpRequest request = HttpRequest.newBuilder()
@@ -584,6 +584,20 @@ public class ServerConfigHelper {
     }
     
     /**
+     * The cache is only reused when it was fetched from the version list URL that is configured now
+     * (older cache files without a source are treated as coming from the default).
+     */
+    private boolean cacheIsFromConfiguredSource(Path cacheFile) {
+        try {
+            JsonNode source = new ObjectMapper().readTree(Files.readString(cacheFile)).get("source");
+            String cached = source != null && source.isTextual() ? source.asText() : DownloadSettings.DEFAULT_VERSION_LIST_URL;
+            return cached.equals(DownloadSettings.load().getVersionListUrl());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
      * Load versions from cache file
      */
     private List<String> loadVersionsFromCache(Path cacheFile) throws IOException {
@@ -615,7 +629,7 @@ public class ServerConfigHelper {
         Map<String, Object> cacheData = new HashMap<>();
         cacheData.put("versions", versions);
         cacheData.put("lastUpdated", System.currentTimeMillis());
-        cacheData.put("source", "https://update.lucee.org/rest/update/provider/list");
+        cacheData.put("source", DownloadSettings.load().getVersionListUrl());
         
         String jsonContent = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(cacheData);
         Files.writeString(cacheFile, jsonContent, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
