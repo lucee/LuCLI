@@ -50,7 +50,7 @@ jobs:
     name: Build APT repository payload
     runs-on: ubuntu-latest
     outputs:
-      apt_enabled: ${{ steps.signing-key-check.outputs.apt_enabled }}
+      apt_enabled: ${{ steps.apt-ready.outputs.apt_enabled }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -63,42 +63,46 @@ jobs:
             echo "apt_enabled=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Skip apt repository build (missing signing key)
-        if: ${{ steps.signing-key-check.outputs.apt_enabled != 'true' }}
-        run: echo "APT_GPG_PRIVATE_KEY is not configured; skipping apt repository payload generation."
-
-      - name: Resolve latest stable release tag
-        if: ${{ steps.signing-key-check.outputs.apt_enabled == 'true' }}
+      # Signing key present: use the newest stable release that has a .deb. There may be none
+      # yet (v0.6.1 and earlier shipped no Debian package). In that case skip the apt repo
+      # rather than failing, so the Markspresso site can still deploy. The Release workflow
+      # now builds and publishes lucli_X.Y.Z_amd64.deb via JReleaser.
+      - name: Resolve Debian assets from a stable release
+        id: apt-ready
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG=$(gh release list \
-            --repo "${{ github.repository }}" \
-            --exclude-drafts \
-            --exclude-pre-releases \
-            --limit 1 \
-            --json tagName \
-            --jq '.[0].tagName')
-          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then
-            echo "No stable release found to source .deb assets."
-            exit 1
+          set -euo pipefail
+          if [ "${{ steps.signing-key-check.outputs.apt_enabled }}" != "true" ]; then
+            echo "APT_GPG_PRIVATE_KEY is not configured; skipping apt repository payload generation."
+            echo "apt_enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          TAG=$(gh api "repos/${{ github.repository }}/releases?per_page=50" --jq '
+            [.[] | select(.draft==false and .prerelease==false)
+                 | select(any(.assets[]; .name | endswith(".deb")))
+                 | .tag_name][0] // empty')
+          if [ -z "$TAG" ]; then
+            echo "::warning::No stable release on ${{ github.repository }} has a .deb asset; skipping apt repository generation so the site can still deploy. The Release workflow publishes lucli_X.Y.Z_amd64.deb on the next release."
+            echo "apt_enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Using $TAG for apt assets"
           echo "LATEST_RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
-
-      - name: Download Debian assets from latest stable release
-        if: ${{ steps.signing-key-check.outputs.apt_enabled == 'true' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
           mkdir -p dist/deb
-          gh release download "${LATEST_RELEASE_TAG}" \
+          gh release download "$TAG" \
             --repo "${{ github.repository }}" \
             --pattern "*.deb" \
             --dir dist/deb
-          test -n "$(ls -A dist/deb)"
+          if [ -z "$(ls -A dist/deb)" ]; then
+            echo "::warning::Release $TAG was selected for .deb assets, but none were downloaded; skipping apt repository generation."
+            echo "apt_enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "apt_enabled=true" >> "$GITHUB_OUTPUT"
 
       - name: Build APT repository payload
-        if: ${{ steps.signing-key-check.outputs.apt_enabled == 'true' }}
+        if: ${{ steps.apt-ready.outputs.apt_enabled == 'true' }}
         id: create_repo
         uses: morph027/apt-repo-action@v3
         with:
@@ -111,13 +115,13 @@ jobs:
           signing-key-passphrase: ${{ secrets.APT_GPG_PASSPHRASE }}
 
       - name: Stage apt repository under public/apt
-        if: ${{ steps.signing-key-check.outputs.apt_enabled == 'true' }}
+        if: ${{ steps.apt-ready.outputs.apt_enabled == 'true' }}
         run: |
           mkdir -p public/apt
           cp -R "${{ steps.create_repo.outputs.dir }}/." public/apt/
 
       - name: Upload apt artifact
-        if: ${{ steps.signing-key-check.outputs.apt_enabled == 'true' }}
+        if: ${{ steps.apt-ready.outputs.apt_enabled == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: apt-public
