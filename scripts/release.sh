@@ -236,24 +236,42 @@ print("Moved %d Unreleased entries to ## %s" % (len(entries), v))
 PY
 }
 
-# Next development version after releasing <version> (patch + 1, -SNAPSHOT), unless a version is given.
+# Development versions are X.Y.Z.N-SNAPSHOT: X.Y.Z is the upcoming release, N the build number (like the Lucee
+# extensions). Every push to main deploys the current one and bumps N.
+# Next development version after releasing <version>: (patch + 1).1-SNAPSHOT, unless a version (X.Y.Z or X.Y.Z.N) is given.
 next_snapshot_version() {
     local release_version=$1
     local requested=${2:-}
     if [[ -n "$requested" ]]; then
         requested=${requested%-SNAPSHOT}
-        if ! [[ "$requested" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            log_error "Invalid next version: $requested (expected X.Y.Z)"
+        if [[ "$requested" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "${requested}.1-SNAPSHOT"
+        elif [[ "$requested" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "${requested}-SNAPSHOT"
+        else
+            log_error "Invalid next version: $requested (expected X.Y.Z or X.Y.Z.N)"
             exit 1
         fi
-        echo "${requested}-SNAPSHOT"
         return 0
     fi
     if ! [[ "$release_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
         log_error "Invalid release version: $release_version (expected X.Y.Z)"
         exit 1
     fi
-    echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))-SNAPSHOT"
+    echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1)).1-SNAPSHOT"
+}
+
+# Next build number: X.Y.Z.N-SNAPSHOT -> X.Y.Z.(N+1)-SNAPSHOT, and X.Y.Z-SNAPSHOT -> X.Y.Z.1-SNAPSHOT.
+bump_snapshot_version() {
+    local current=$1
+    if [[ "$current" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)-SNAPSHOT$ ]]; then
+        echo "${BASH_REMATCH[1]}.$((10#${BASH_REMATCH[2]} + 1))-SNAPSHOT"
+    elif [[ "$current" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-SNAPSHOT$ ]]; then
+        echo "${BASH_REMATCH[1]}.1-SNAPSHOT"
+    else
+        log_error "[$current] is not a X.Y.Z.N-SNAPSHOT version"
+        exit 1
+    fi
 }
 
 # Writes a copy of jreleaser.yml with the Homebrew tap and Scoop bucket repository overridden from the environment
@@ -325,7 +343,7 @@ check_status() {
     echo "Current version: $current_version"
     
     if is_snapshot_version "$current_version"; then
-        echo "Status: Development version (SNAPSHOT), the Snapshot workflow publishes every push to main"
+        echo "Status: Development version (SNAPSHOT), every push to main deploys it and bumps the build number"
     else
         echo "Status: Release version (main should normally be at a -SNAPSHOT version)"
     fi
@@ -364,15 +382,18 @@ Commands:
     bump <type>                  Bump to the next major/minor/patch -SNAPSHOT version
     set-version <version>        Set the pom.xml version (used by the Snapshot and Release workflows)
     changelog-release <version>  Move the ## Unreleased entries into ## <version>
+    bump-snapshot-version <version>
+                                 Print the next build number: 0.7.0.1-SNAPSHOT -> 0.7.0.2-SNAPSHOT
     next-snapshot-version <release-version> [next-version]
-                                 Print the next development version (patch + 1 unless next-version is given)
+                                 Print the development version after a release (patch + 1, .1-SNAPSHOT, unless next-version is given)
     jreleaser-config <file>      Write jreleaser.yml with the Homebrew/Scoop repositories overridden from LUCLI_* env vars
     jreleaser-dry-run            Run JReleaser full-release in dry-run mode (needs a non-SNAPSHOT pom version)
     jreleaser-release            Run JReleaser full-release (actual release, normally done by the workflow)
 
 Examples:
     $0 suggest-bump                  # Recommend the next version from the changelog entries
-    $0 next-snapshot-version 0.7.0   # prints 0.7.1-SNAPSHOT
+    $0 next-snapshot-version 0.7.0   # prints 0.7.1.1-SNAPSHOT
+    $0 bump-snapshot-version 0.7.1.1-SNAPSHOT   # prints 0.7.1.2-SNAPSHOT
     $0 set-version 0.7.0-SNAPSHOT
 EOF
 }
@@ -421,6 +442,13 @@ case "${1:-}" in
             exit 1
         fi
         changelog_release "$2"
+        ;;
+    bump-snapshot-version)
+        if [ -z "${2:-}" ]; then
+            log_error "Version required, e.g. $0 bump-snapshot-version 0.7.0.1-SNAPSHOT"
+            exit 1
+        fi
+        bump_snapshot_version "$2"
         ;;
     next-snapshot-version)
         if [ -z "${2:-}" ]; then
