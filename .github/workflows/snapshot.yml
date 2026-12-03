@@ -6,10 +6,11 @@ name: Snapshot
 #   - R2       every snapshot, under the expiring prefix <LUCLI_R2_SNAPSHOT_PREFIX>/<version>/ (default lucli/snapshots/),
 #              plus <prefix>latest/. A lifecycle rule on that prefix removes them after 30 days. NOT uploaded to S3.
 #   - Docker   <DOCKER_IMAGE>:snapshot and <DOCKER_IMAGE>:<version>
-#   - bump     after a successful publish a "Set version to X.Y.Z.(N+1)-SNAPSHOT [skip ci]" commit moves pom.xml to the next
-#              build number, so the next push is a new version. No loop: that push is made with the workflow token (which
-#              starts no workflow run), carries [skip ci], and a run started by github-actions[bot] or by a
-#              "Set version to" commit is skipped anyway.
+#   - bump     after a successful publish a "Set version to X.Y.Z.(N+1)-SNAPSHOT" commit moves pom.xml to the next
+#              build number, so the next push is a new version (the same as the Lucee extensions). The push uses
+#              GITHUB_TOKEN and appears as github-actions[bot]. No loop: a GITHUB_TOKEN push starts no workflow run,
+#              and a run started by github-actions[bot] or by a "Set version to" commit is skipped anyway.
+#              The MainBranch ruleset must list the GitHub Actions app as a bypass actor, or the push is rejected.
 # The build is the tip of main, not the pushed commit: runs are queued one at a time and a queued run then builds the
 # version that the run before it bumped to (a duplicate version is never published).
 # Releases never use this workflow or the R2 snapshot prefix, see release.yml.
@@ -265,7 +266,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add pom.xml
-          git commit -m "Set version to ${NEXT} [skip ci]"
+          git commit -m "Set version to ${NEXT}"
           for ATTEMPT in 1 2 3; do
             if git push origin HEAD:main; then exit 0; fi
             echo "push rejected (main moved), rebasing, attempt ${ATTEMPT}"
