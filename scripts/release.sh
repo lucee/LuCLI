@@ -236,8 +236,8 @@ print("Moved %d Unreleased entries to ## %s" % (len(entries), v))
 PY
 }
 
-# Development versions are X.Y.Z.N-SNAPSHOT: X.Y.Z is the upcoming release, N the build number (like the Lucee
-# extensions). Every push to main deploys the current one and bumps N.
+# Development versions are X.Y.Z.N-SNAPSHOT: X.Y.Z is the upcoming release, N the development build on main
+# (like the Lucee extensions). Every push to main publishes that version, then bumps pom.xml to the next build number.
 # Next development version after releasing <version>: (patch + 1).1-SNAPSHOT, unless a version (X.Y.Z or X.Y.Z.N) is given.
 next_snapshot_version() {
     local release_version=$1
@@ -343,7 +343,7 @@ check_status() {
     echo "Current version: $current_version"
     
     if is_snapshot_version "$current_version"; then
-        echo "Status: Development version (SNAPSHOT), every push to main deploys it and bumps the build number"
+        echo "Status: Development version (SNAPSHOT), every push to main publishes this version and bumps to the next build number"
     else
         echo "Status: Release version (main should normally be at a -SNAPSHOT version)"
     fi
@@ -383,7 +383,7 @@ Commands:
     set-version <version>        Set the pom.xml version (used by the Snapshot and Release workflows)
     changelog-release <version>  Move the ## Unreleased entries into ## <version>
     bump-snapshot-version <version>
-                                 Print the next build number: 0.7.0.1-SNAPSHOT -> 0.7.0.2-SNAPSHOT
+                                 Print the next development version: 0.7.0.1-SNAPSHOT -> 0.7.0.2-SNAPSHOT
     next-snapshot-version <release-version> [next-version]
                                  Print the development version after a release (patch + 1, .1-SNAPSHOT, unless next-version is given)
     jreleaser-config <file>      Write jreleaser.yml with the Homebrew/Scoop repositories overridden from LUCLI_* env vars

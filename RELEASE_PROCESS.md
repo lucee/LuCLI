@@ -4,8 +4,8 @@ every push to `main` publishes a snapshot automatically, and a release is a manu
 
 ## Overview
 - `main` always carries a development version `X.Y.Z.N-SNAPSHOT` in `pom.xml`: `X.Y.Z` is the upcoming release, `N` the build number (the same scheme as the Lucee extensions).
-- Every push to `main` runs the `Snapshot` workflow (`.github/workflows/snapshot.yml`): it deploys the current snapshot and then commits the next build number.
-- A release is made with `Actions > Release > Run workflow` (`.github/workflows/release.yml`). There are no release PRs and no manual steps.
+- Every push to `main` runs the `Snapshot` workflow (`.github/workflows/snapshot.yml`): it deploys the current snapshot and then commits the next build number to `main`.
+- A release is made with `Actions > Release > Run workflow` (`.github/workflows/release.yml`). After the tag is published, that workflow commits the next development version and pushes it to `main`.
 - LuCLI is not published to Maven Central.
 
 ## Versioning Policy
@@ -22,16 +22,18 @@ When in doubt: if users/scripts should not need changes, use **patch**; if behav
 Every change adds a bullet under `## Unreleased` in `CHANGELOG.md`. The Release workflow moves those bullets to the section of the released version.
 
 ## Snapshots (every push to main)
-The `Snapshot` workflow runs the full CI (`ci.yml`) and, when it is green, publishes a build of that commit:
+The `Snapshot` workflow runs CI (`ci.yml`, without macOS so a runner shortage cannot block the publish) and, when it is green, publishes a build of the tip of `main`:
 
 | Where | What |
 | --- | --- |
-| Version | the `X.Y.Z.N-SNAPSHOT` in `pom.xml`, for example `0.7.0.12-SNAPSHOT`; `lucli --version` shows it |
-| GitHub | the rolling `snapshot` prerelease, always the latest commit on `main` (`lucli-snapshot-linux`, `-macos`, `.exe`, `.jar`, plus the same files with the short commit id) |
+| Version | the `X.Y.Z.N-SNAPSHOT` in `pom.xml`, for example `0.7.0.2-SNAPSHOT`; `lucli --version` shows it |
+| GitHub | the rolling `snapshot` prerelease, always the latest build of `main` (`lucli-snapshot-linux`, `-macos`, `.exe`, `.jar`, plus the same files with the short commit id) |
 | R2 | every snapshot under `<prefix>/<version>/` (plus `<prefix>/latest/`), default prefix `lucli/snapshots/`. A lifecycle rule on that prefix deletes objects after **30 days**. Snapshots are not uploaded to S3. |
 | Docker | `<DOCKER_IMAGE>:snapshot` and `<DOCKER_IMAGE>:<version>` |
 
-After a successful publish a second job commits `Set version to X.Y.Z.(N+1)-SNAPSHOT [skip ci]` to `main`, so the next push is a new version. There is no loop: the bump is pushed with the workflow token (which starts no workflow run), carries `[skip ci]`, and runs started by `github-actions[bot]` or by a `Set version to` commit are skipped anyway. The build is the tip of `main`; runs are queued one at a time, so a queued run builds the version the run before it bumped to and a version is never published twice. A manual run of the workflow republishes the current snapshot without bumping.
+After a successful publish a second job commits `Set version to X.Y.Z.(N+1)-SNAPSHOT` to `main`, so the next push is a new version. There is no loop: the bump is pushed with `GITHUB_TOKEN` (which starts no workflow run) as `github-actions[bot]`, and runs started by that bot or by a `Set version to` commit are skipped anyway. The build is the tip of `main`; runs are queued one at a time, so a queued run builds the version the run before it bumped to and a version is never published twice. A manual run of the workflow republishes the current snapshot without bumping.
+
+The MainBranch ruleset must list the **GitHub Actions** app as a bypass actor, or those bump pushes are rejected. The GitHub Actions app id is `15368`; pushes appear as `github-actions[bot]`.
 
 Releases never use the R2 snapshot prefix (and the prefix must end in `snapshots/`, the workflow refuses anything else), so the expiry can never hit a release.
 
@@ -44,11 +46,11 @@ Run `Release` from `main` with:
 
 The workflow:
 1. validates the version (`X.Y.Z`, no tag `vX.Y.Z` or GitHub release yet, something to release in `CHANGELOG.md`) and runs the full CI
-2. commits `Release X.Y.Z` (`pom.xml` = `X.Y.Z`, the `## Unreleased` entries moved to `## X.Y.Z`)
+2. commits `Release X.Y.Z` locally (`pom.xml` = `X.Y.Z`, the `## Unreleased` entries moved to `## X.Y.Z`)
 3. builds the jar, launchers, Windows exe, `.deb` and checksums, and checks that the jar reports `X.Y.Z`
 4. tags `vX.Y.Z` on that commit and runs JReleaser: GitHub Release, Homebrew formula, Scoop manifest
 5. pushes the Docker image `X.Y.Z` and `latest`
-6. commits the next `X.Y.Z.1-SNAPSHOT` version to `main` (`[skip ci]`, so it does not start another run). If `main` moved during the run, only the changelog move and the next version are re-applied on top of the new `main` (the tag stays on the release commit).
+6. commits the next `X.Y.Z.1-SNAPSHOT` version and pushes it to `main` (as `github-actions[bot]`, with `GITHUB_TOKEN`). If `main` moved during the run, only the changelog move and the next version are re-applied on top of the new `main` (the tag stays on the release commit). This also needs the GitHub Actions bypass on the MainBranch ruleset.
 
 A failed run can be started again with the same version as long as no tag `vX.Y.Z` exists. If it failed after the tag was pushed, delete the tag (and any partial GitHub Release) first.
 
@@ -68,7 +70,6 @@ Repository (or organization) settings used by the workflows:
 | `SCOOP_BUCKET_OWNER`, `SCOOP_BUCKET_REPO` | variables, optional | Scoop bucket, default `cybersonic/scoop-bucket` |
 
 R2 not configured at all: the snapshot workflow skips the R2 upload with a warning. Configured only partly: it fails.
-`github-actions[bot]` must be allowed to push to `main` (the version bump commits).
 
 ## Helper script
 ```bash
@@ -85,5 +86,6 @@ R2 not configured at all: the snapshot workflow skips the R2 upload with a warni
 - Release refused with "already exists": a tag `vX.Y.Z` or GitHub Release for that version exists, pick another version.
 - Release refused with "nothing to release": `## Unreleased` in `CHANGELOG.md` has no bullets and there is no `## X.Y.Z` section.
 - Snapshot red on `R2 is partly configured`: set all four R2 settings, or none.
+- Snapshot or release bump push rejected by the MainBranch ruleset: add the **GitHub Actions** app (id `15368`) as a bypass actor. Pushes appear as `github-actions[bot]`.
 - `APT Install Smoke` only checks an already published apt repository; it is skipped while `https://lucli.dev/apt/gpg.key` is not available and never blocks a snapshot or a release.
 - Build failure: run `mvn test` locally and check the workflow logs.

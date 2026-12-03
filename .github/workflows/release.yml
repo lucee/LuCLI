@@ -8,8 +8,10 @@ name: Release
 #   3. builds jar, launchers, exe, deb and checksums, and checks that the jar reports X.Y.Z
 #   4. tags vX.Y.Z on that commit, then JReleaser publishes the GitHub Release, the Homebrew formula and the Scoop manifest
 #   5. pushes the Docker image X.Y.Z and latest
-#   6. commits the next X.Y.Z.1-SNAPSHOT version to main, [skip ci] (release commit and next-version commit are pushed together;
-#      when main moved during the run only the changelog move and the next version are re-applied on top of it)
+#   6. commits the next X.Y.Z.1-SNAPSHOT version and pushes it to main (release commit and next-version commit are
+#      pushed together; when main moved during the run only the changelog move and the next version are re-applied
+#      on top of it). The push uses GITHUB_TOKEN and appears as github-actions[bot]. The MainBranch ruleset must
+#      list the GitHub Actions app as a bypass actor, or the push is rejected.
 # "dry_run" does everything up to and including the build, runs JReleaser with --dry-run and builds the Docker image
 # without pushing. It creates no tag, no release and no commit on main, and may run from any branch.
 # A release never touches R2 or the expiring snapshot prefix (see snapshot.yml); LuCLI is never published to Maven Central.
@@ -204,7 +206,7 @@ jobs:
           set -euo pipefail
           ./scripts/release.sh set-version "$NEXT_VERSION"
           git add pom.xml
-          git commit -m "Set version to ${NEXT_VERSION} [skip ci]"
+          git commit -m "Set version to ${NEXT_VERSION}"
           git fetch origin main
           if [[ "$(git rev-parse origin/main)" == "$START_SHA" ]]; then
             echo "main did not move, pushing the release commit and the next version"
@@ -215,6 +217,6 @@ jobs:
             ./scripts/release.sh changelog-release "$VERSION"
             ./scripts/release.sh set-version "$NEXT_VERSION"
             git add pom.xml CHANGELOG.md
-            git commit -m "Set version to ${NEXT_VERSION} after release ${VERSION} [skip ci]"
+            git commit -m "Set version to ${NEXT_VERSION} after release ${VERSION}"
             git push origin HEAD:main
           fi
