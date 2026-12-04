@@ -41,17 +41,8 @@ is_snapshot_version() {
     [[ "$1" == *"-SNAPSHOT" ]]
 }
 get_unreleased_changelog_entries() {
-    local changelog_file="$PROJECT_ROOT/CHANGELOG.md"
-
-    if [ ! -f "$changelog_file" ]; then
-        return 1
-    fi
-
-    awk '
-        /^##[[:space:]]+Unreleased[[:space:]]*$/ { in_unreleased=1; next }
-        /^##[[:space:]]+/ { if (in_unreleased) exit }
-        in_unreleased && /^[[:space:]]*-[[:space:]]/ { print }
-    ' "$changelog_file"
+    # Pending bullets under ## Unreleased plus assembled text from changelog.d fragments.
+    python3 "$SCRIPT_DIR/changelog.py" entries
 }
 
 suggest_bump_from_changelog() {
@@ -204,36 +195,13 @@ PY
     log_success "pom.xml version set to: $(get_current_version)"
 }
 
-# Moves the bullets under "## Unreleased" into the "## <version>" section (created when missing, merged into the
-# top of the section when it already exists, e.g. a version that was prepared in advance) and leaves "## Unreleased" empty.
+# Assembles changelog.d fragments into ## Unreleased, then moves those bullets into the
+# "## <version>" section (created when missing, merged into the top of the section when it
+# already exists) and leaves ## Unreleased empty. Snapshot publishes must not call this.
 changelog_release() {
     local release_version=$1
     cd "$PROJECT_ROOT"
-    RELEASE_VERSION="$release_version" python3 - <<'PY'
-import os, re
-v = os.environ["RELEASE_VERSION"]
-p = "CHANGELOG.md"
-lines = open(p, encoding="utf-8").read().split("\n")
-def is_h2(l): return re.match(r"^##\s+", l) is not None
-try:
-    u = next(i for i, l in enumerate(lines) if re.match(r"^##\s+Unreleased\s*$", l))
-except StopIteration:
-    raise SystemExit("CHANGELOG.md has no '## Unreleased' section")
-end = next((i for i in range(u + 1, len(lines)) if is_h2(lines[i])), len(lines))
-entries = [l for l in lines[u + 1:end] if l.strip()]
-rest = lines[:u + 1] + [""] + lines[end:]
-if not entries:
-    print("No entries under ## Unreleased, CHANGELOG.md unchanged")
-    raise SystemExit(0)
-ex = next((i for i, l in enumerate(rest) if re.match(r"^##\s+" + re.escape(v) + r"\s*$", l)), None)
-if ex is not None:
-    rest[ex + 1:ex + 1] = entries
-else:
-    at = u + 2
-    rest[at:at] = ["## " + v] + entries + [""]
-open(p, "w", encoding="utf-8").write("\n".join(rest))
-print("Moved %d Unreleased entries to ## %s" % (len(entries), v))
-PY
+    python3 "$SCRIPT_DIR/changelog.py" release "$release_version"
 }
 
 # Development versions are X.Y.Z.N-SNAPSHOT: X.Y.Z is the upcoming release, N the development build on main
@@ -376,12 +344,12 @@ Usage: $0 <command>
 
 Commands:
     status                       Show current version and git status
-    suggest-bump                 Suggest major/minor/patch from CHANGELOG.md Unreleased entries
+    suggest-bump                 Suggest major/minor/patch from CHANGELOG.md Unreleased entries and changelog.d fragments
     suggest-bump-value           Output only suggested major/minor/patch value
-    unreleased-count             Output number of bullets under CHANGELOG.md ## Unreleased
+    unreleased-count             Output number of pending changelog entries (## Unreleased plus changelog.d fragments)
     bump <type>                  Bump to the next major/minor/patch -SNAPSHOT version
     set-version <version>        Set the pom.xml version (used by the Snapshot and Release workflows)
-    changelog-release <version>  Move the ## Unreleased entries into ## <version>
+    changelog-release <version>  Assemble changelog.d fragments and move ## Unreleased into ## <version>
     bump-snapshot-version <version>
                                  Print the next development version: 0.7.0.1-SNAPSHOT -> 0.7.0.2-SNAPSHOT
     next-snapshot-version <release-version> [next-version]
