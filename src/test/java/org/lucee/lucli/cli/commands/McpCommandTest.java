@@ -318,7 +318,7 @@ class McpCommandTest {
         for (String[] invocation : invocations) {
             List<String> cmd = new ArrayList<>(List.of("/bin/bash", lucliBin, FIXTURE_MODULE_NAME));
             cmd.addAll(List.of(invocation));
-            ProcessBuilder pb = new ProcessBuilder(cmd);
+            ProcessBuilder pb = lucliProcess(cmd);
             pb.redirectErrorStream(true);
             Process proc = pb.start();
             String output = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -330,7 +330,7 @@ class McpCommandTest {
     @Test
     void declaredMarkerParameterIsNeverBoundFromATerminalPositional() throws Exception {
         // The fixture declares `__LuCliMcpCall` (a case variant): a positional must not fill it.
-        ProcessBuilder pb = new ProcessBuilder("/bin/bash", lucliBin, FIXTURE_MODULE_NAME, "declaredmarker", "yes");
+        ProcessBuilder pb = lucliProcess("/bin/bash", lucliBin, FIXTURE_MODULE_NAME, "declaredmarker", "yes");
         pb.redirectErrorStream(true);
         Process proc = pb.start();
         String output = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
