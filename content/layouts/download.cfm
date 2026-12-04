@@ -177,7 +177,7 @@
                         <div class="install-command-block">
                             <p class="install-command-label">Pinned version example</p>
                             <div class="install-command-row">
-                                <code id="install-command-unix-pinned">LUCLI_VERSION=0.3.2 curl -LsSf https://lucli.dev/install.sh | sh</code>
+                                <code id="install-command-unix-pinned">curl -LsSf https://lucli.dev/install.sh | LUCLI_VERSION=0.3.2 sh</code>
                                 <button class="install-copy-button" data-copy-target="install-command-unix-pinned" type="button">Copy</button>
                             </div>
                         </div>
