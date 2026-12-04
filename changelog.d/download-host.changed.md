@@ -1,0 +1,1 @@
+**Change: Downloads Use lucli.lucee.org:** The install scripts, README and installation docs now fetch release and snapshot binaries from `https://lucli.lucee.org`. GitHub Releases remains the source of published release assets.

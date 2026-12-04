@@ -34,6 +34,22 @@ powershell -ExecutionPolicy Bypass -NoProfile -Command "& { $env:LUCLI_VERSION='
 - (Optional) Maven 3.x if you want to build LuCLI yourself
 - macOS ,  Linux or Windows (via `.exe` launcher)
 
+## Downloading binaries
+
+Binaries are served from [lucli.lucee.org](https://lucli.lucee.org). Release files come from [GitHub Releases](https://github.com/lucee/LuCLI/releases).
+
+```bash
+# Latest release
+curl -fL -o lucli.jar https://lucli.lucee.org/releases/latest/lucli.jar
+curl -fL -o lucli https://lucli.lucee.org/releases/latest/lucli
+curl -fL -o lucli-0.6.1-linux https://lucli.lucee.org/releases/0.6.1/lucli-0.6.1-linux
+
+# Latest snapshot
+curl -fL -o lucli-snapshot-linux https://lucli.lucee.org/snapshots/latest/lucli-snapshot-linux
+```
+
+A missing version or file returns 404. The bootstrap installers above download these same URLs for you (`LUCLI_VERSION=snapshot` installs the latest snapshot).
+
 ## Installing from a JAR
 
 If you have a pre‑built JAR:
@@ -51,7 +67,7 @@ alias lucli='java -jar /path/to/lucli.jar'
 ## Installing the Self-Contained Binary
 The self-contained binary runs the jar without needing to type `java -jar` each time. We provide pre-built binaries for macOS and Linux, plus a Windows `.exe` launcher.
 
-1. Download the latest binary from the [releases page](https://github.com/cybersonic/LuCLI/releases/latest).
+1. Download the latest binary from [lucli.lucee.org](https://lucli.lucee.org/releases/latest/lucli) (release assets are published on [GitHub Releases](https://github.com/lucee/LuCLI/releases)).
 1. Make it executable:
 
 ```bash

@@ -11,7 +11,7 @@ This Worker is not deployed by this pull request. The custom domain, R2 binding 
 
 | Path | Behaviour |
 | --- | --- |
-| `/` | Short plain-text index. |
+| `/` or `/index.html` | 302 to `https://lucli.dev/`. |
 | `/versions` or `/versions.json` | JSON list of releases (from the GitHub API) and snapshot versions (from R2). |
 | `/snapshots/<version>/<file>` | Stream that object from R2. Long cache (`immutable`, one year). |
 | `/snapshots/latest/<file>` | Stream the current snapshot from R2. Short cache (60 seconds). |

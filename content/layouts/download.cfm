@@ -37,7 +37,7 @@
 
                 <p class="download-meta">
                     Prefer GitHub? 
-                    <a id="latest-release-link" href="https://github.com/cybersonic/LuCLI/releases/latest" target="_blank" rel="noopener noreferrer">
+                    <a id="latest-release-link" href="https://github.com/lucee/LuCLI/releases/latest" target="_blank" rel="noopener noreferrer">
                         Open the latest release page
                     </a>.
                 </p>

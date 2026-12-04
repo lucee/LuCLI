@@ -18,7 +18,7 @@ A modern, feature-rich command line interface for Lucee CFML that brings the pow
 - [📚 Documentation](#-documentation)
 - [🤝 Contributing](CONTRIBUTING.md)
 - [📦 Releases](https://github.com/lucee/LuCLI/releases)
-- [🧪 Snapshot Binaries](https://github.com/lucee/LuCLI/releases/tag/snapshot)
+- [🧪 Snapshot Binaries](https://lucli.lucee.org/snapshots/latest/)
 
 ## ✨ Key Features
 
@@ -58,7 +58,7 @@ APT repository generation is integrated into `.github/workflows/static.yml` and 
 ### JAR Download
 ```bash
 # Download the latest JAR release
-wget https://github.com/lucee/LuCLI/releases/latest/download/lucli.jar
+wget https://lucli.lucee.org/releases/latest/lucli.jar
 
 # Start using LuCLI
 java -jar lucli.jar
@@ -75,19 +75,33 @@ docker run --interactive markdrew/lucli:latest repl
 ```
 
 ### Download Options
-Visit the [Releases Page](https://github.com/lucee/LuCLI/releases) to download:
-- **lucli.jar** - Universal JAR file (requires Java 21+)
-- **lucli** - Self-executing binary for Linux/macOS
-- **lucli.exe** - Windows executable launcher
-- **install.sh** - Automated installation script
+Binaries are served from [lucli.lucee.org](https://lucli.lucee.org). Release files come from [GitHub Releases](https://github.com/lucee/LuCLI/releases); snapshot builds are the latest preview from `main`.
+
+```bash
+# Latest release (JAR, Linux, macOS, Windows)
+curl -fL -o lucli.jar https://lucli.lucee.org/releases/latest/lucli.jar
+curl -fL -o lucli https://lucli.lucee.org/releases/latest/lucli
+curl -fL -o lucli-0.6.1-linux https://lucli.lucee.org/releases/0.6.1/lucli-0.6.1-linux
+curl -fL -o lucli-0.6.1.exe https://lucli.lucee.org/releases/0.6.1/lucli-0.6.1.exe
+```
+
+A missing version or file returns 404.
 
 Also available as a [Docker image](https://hub.docker.com/r/markdrew/lucli)
 
 ### Snapshot Binaries
-Latest main-branch preview builds are published as a rolling prerelease:
-- [LuCLI Snapshot (main)](https://github.com/lucee/LuCLI/releases/tag/snapshot)
+Latest main-branch preview builds are at [lucli.lucee.org/snapshots/latest](https://lucli.lucee.org/snapshots/latest/):
 
-⚠️ Snapshot binaries are beta builds and may be unstable. Prefer stable releases for production usage.
+```bash
+curl -fL -o lucli-snapshot-linux https://lucli.lucee.org/snapshots/latest/lucli-snapshot-linux
+curl -fL -o lucli-snapshot-macos https://lucli.lucee.org/snapshots/latest/lucli-snapshot-macos
+curl -fL -o lucli-snapshot.exe https://lucli.lucee.org/snapshots/latest/lucli-snapshot.exe
+curl -fL -o lucli-snapshot.jar https://lucli.lucee.org/snapshots/latest/lucli-snapshot.jar
+```
+
+They are also published as a rolling [GitHub prerelease](https://github.com/lucee/LuCLI/releases/tag/snapshot). Snapshot binaries may be unstable; prefer a stable release for production.
+
+The installer can fetch a snapshot with `LUCLI_VERSION=snapshot`.
 
 ### Binary Installation (Recommended)
 ```bash
@@ -601,7 +615,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ```bash
 # Download and try it now
-wget https://github.com/lucee/LuCLI/releases/latest/download/lucli.jar
+wget https://lucli.lucee.org/releases/latest/lucli.jar
 java -jar lucli.jar --version
 
 # Start your first CFML session  

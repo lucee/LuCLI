@@ -19,21 +19,7 @@ import {
 	snapshotKey
 } from "./r2";
 
-const INDEX = `lucli.lucee.org — LuCLI downloads
-
-Snapshots (from Cloudflare R2; retained for 30 days):
-  /snapshots/<version>/<file>
-  /snapshots/latest/<file>
-
-Releases (302 to the matching GitHub Release asset, 404 if it does not exist):
-  /releases/<version>/<file>
-  /releases/latest/<file>
-
-Version list:
-  /versions.json
-
-A missing version or file returns 404.
-`;
+const SITE_HOME = "https://lucli.dev/";
 
 const COMMON = {
 	"x-content-type-options": "nosniff"
@@ -66,6 +52,17 @@ function json(data: unknown, status = 200, extra: HeadersInit = {}): Response {
 
 function notFound(message = "Not Found\n"): Response {
 	return text(message, 404);
+}
+
+function redirectHome(): Response {
+	return new Response(null, {
+		status: 302,
+		headers: {
+			...COMMON,
+			location: SITE_HOME,
+			"cache-control": "public, max-age=300"
+		}
+	});
 }
 
 function methodNotAllowed(): Response {
@@ -108,8 +105,8 @@ export async function handleRequest(request: Request, env: Env, _ctx: ExecutionC
 	const parts = parsePath(url.pathname);
 	if (parts === null) return notFound();
 
-	if (parts.length === 0) {
-		return maybeHead(request, text(INDEX));
+	if (parts.length === 0 || (parts.length === 1 && parts[0] === "index.html")) {
+		return maybeHead(request, redirectHome());
 	}
 
 	if (parts.length === 1 && (parts[0] === "versions" || parts[0] === "versions.json")) {
