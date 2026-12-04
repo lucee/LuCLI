@@ -297,7 +297,7 @@ class ServerCommandHandlerTest {
             {
               "name": "prewarm-tomcat-test",
               "lucee": {
-                "version": "6.2.2.91",
+                "version": "7.1.2.195",
                 "variant": "standard"
               },
               "runtime": {
@@ -316,7 +316,7 @@ class ServerCommandHandlerTest {
         JsonNode before = MAPPER.readTree(Files.readString(configFile));
 
         Path lucliHome = tempDir.resolve(".lucli-home-prewarm-tomcat");
-        Path cachedJar = lucliHome.resolve("jars").resolve("lucee-6.2.2.91.jar");
+        Path cachedJar = lucliHome.resolve("jars").resolve("lucee-7.1.2.195.jar");
         Files.createDirectories(cachedJar.getParent());
         Files.writeString(cachedJar, "stub-jar");
 
@@ -355,7 +355,7 @@ class ServerCommandHandlerTest {
             {
               "name": "prewarm-run-test",
               "lucee": {
-                "version": "6.2.2.91"
+                "version": "7.1.2.195"
               },
               "dependencies": {
                 "framework-four": {
@@ -369,10 +369,14 @@ class ServerCommandHandlerTest {
 
         JsonNode before = MAPPER.readTree(Files.readString(configFile));
 
-        String overriddenVersion = "7.0.1.100-RC";
+        String overriddenVersion = "8.0.0.1";
         Path lucliHome = tempDir.resolve(".lucli-home-prewarm-run");
         Path cachedExpressDir = lucliHome.resolve("express").resolve(overriddenVersion);
-        Files.createDirectories(cachedExpressDir);
+        Files.createDirectories(cachedExpressDir.resolve("bin"));
+        Files.writeString(cachedExpressDir.resolve("bin").resolve("catalina.sh"), "#!/bin/sh\n");
+        Files.writeString(cachedExpressDir.resolve(LucliRuntimeAssembler.LUCEE_MARKER), overriddenVersion);
+        Files.writeString(cachedExpressDir.resolve(LucliRuntimeAssembler.TOMCAT_MARKER), DownloadSettings.DEFAULT_TOMCAT_VERSION);
+        Files.writeString(cachedExpressDir.resolve(LucliRuntimeAssembler.RESOLVED_MARKER), overriddenVersion);
 
         String previousLucliHome = System.getProperty("lucli.home");
         System.setProperty("lucli.home", lucliHome.toString());

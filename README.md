@@ -1,12 +1,12 @@
 # 🚀 LuCLI - Lucee Command Line Interface
 
-[![CI](https://github.com/cybersonic/LuCLI/actions/workflows/ci.yml/badge.svg)](https://github.com/cybersonic/LuCLI/actions/workflows/ci.yml)
-[![Release](https://github.com/cybersonic/LuCLI/actions/workflows/release.yml/badge.svg)](https://github.com/cybersonic/LuCLI/actions/workflows/release.yml)
-[![Docs](https://github.com/cybersonic/LuCLI/actions/workflows/static.yml/badge.svg)](https://github.com/cybersonic/LuCLI/actions/workflows/static.yml)
-[![Benchmarks](https://github.com/cybersonic/LuCLI/actions/workflows/perf-benchmark.yml/badge.svg)](https://github.com/cybersonic/LuCLI/actions/workflows/perf-benchmark.yml)
+[![Snapshot](https://github.com/lucee/LuCLI/actions/workflows/snapshot.yml/badge.svg)](https://github.com/lucee/LuCLI/actions/workflows/snapshot.yml)
+[![Release](https://github.com/lucee/LuCLI/actions/workflows/release.yml/badge.svg)](https://github.com/lucee/LuCLI/actions/workflows/release.yml)
+[![Docs](https://github.com/lucee/LuCLI/actions/workflows/static.yml/badge.svg)](https://github.com/lucee/LuCLI/actions/workflows/static.yml)
+[![Benchmarks](https://github.com/lucee/LuCLI/actions/workflows/perf-benchmark.yml/badge.svg)](https://github.com/lucee/LuCLI/actions/workflows/perf-benchmark.yml)
 [![Java 21+](https://img.shields.io/badge/java-21+-blue)](https://adoptium.net/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Alpha](https://img.shields.io/badge/status-alpha-orange)](https://github.com/cybersonic/LuCLI/releases)
+[![Alpha](https://img.shields.io/badge/status-alpha-orange)](https://github.com/lucee/LuCLI/releases)
 
 ⚠️ **This is an alpha release** - Expect breaking changes and limitations. The API and features may change significantly before v1.0. We appreciate feedback and contributions!
 
@@ -17,8 +17,8 @@ A modern, feature-rich command line interface for Lucee CFML that brings the pow
 - [🚀 Usage Examples](#-usage-examples)
 - [📚 Documentation](#-documentation)
 - [🤝 Contributing](CONTRIBUTING.md)
-- [📦 Releases](https://github.com/cybersonic/LuCLI/releases)
-- [🧪 Snapshot Binaries](https://github.com/cybersonic/LuCLI/releases/tag/snapshot)
+- [📦 Releases](https://github.com/lucee/LuCLI/releases)
+- [🧪 Snapshot Binaries](https://github.com/lucee/LuCLI/releases/tag/snapshot)
 
 ## ✨ Key Features
 
@@ -58,7 +58,7 @@ APT repository generation is integrated into `.github/workflows/static.yml` and 
 ### JAR Download
 ```bash
 # Download the latest JAR release
-wget https://github.com/cybersonic/LuCLI/releases/latest/download/lucli.jar
+wget https://github.com/lucee/LuCLI/releases/latest/download/lucli.jar
 
 # Start using LuCLI
 java -jar lucli.jar
@@ -75,7 +75,7 @@ docker run --interactive markdrew/lucli:latest repl
 ```
 
 ### Download Options
-Visit the [Releases Page](https://github.com/cybersonic/LuCLI/releases) to download:
+Visit the [Releases Page](https://github.com/lucee/LuCLI/releases) to download:
 - **lucli.jar** - Universal JAR file (requires Java 21+)
 - **lucli** - Self-executing binary for Linux/macOS
 - **lucli.exe** - Windows executable launcher
@@ -85,7 +85,7 @@ Also available as a [Docker image](https://hub.docker.com/r/markdrew/lucli)
 
 ### Snapshot Binaries
 Latest main-branch preview builds are published as a rolling prerelease:
-- [LuCLI Snapshot (main)](https://github.com/cybersonic/LuCLI/releases/tag/snapshot)
+- [LuCLI Snapshot (main)](https://github.com/lucee/LuCLI/releases/tag/snapshot)
 
 ⚠️ Snapshot binaries are beta builds and may be unstable. Prefer stable releases for production usage.
 
@@ -268,6 +268,9 @@ LuCLI stores configuration in `~/.lucli/`:
 └── express/               # Lucee Express downloads
 ```
 
+### Download locations and checksums
+LuCLI builds its own runtime from Tomcat on Maven Central (default 11.0.29) and the Lucee loader jar on the Lucee Maven repository, and verifies each download against the published checksum. By default it uses the latest final Lucee version from that repository (not an RC, BETA, ALPHA or SNAPSHOT); pin a version in `lucee.json` or with `--version`. The minimum Lucee version is 6.2.0.0. Lucee 6.2.x on Tomcat 11 uses the Jakarta wrapper servlet classes and the javax servlet API jars; Lucee 7+ is Jakarta-native. The Maven repositories, the Tomcat version and the checksum mode (`warn` by default, `strict` or `off`) are configurable through system properties, environment variables (`LUCLI_LUCEE_MAVEN_URL`, `LUCLI_MAVEN_CENTRAL_URL`, `LUCLI_TOMCAT_VERSION`, `LUCLI_DOWNLOAD_CHECKSUM`) or the `downloads` block in `~/.lucli/settings.json`. See [Download Locations and Checksums](content/docs/050_server-configuration/045_download-locations-and-checksums.md).
+
 ### Project Configuration (lucee.json)
 ```json
 {
@@ -412,7 +415,7 @@ writeOutput('[ERROR] CFML Error: ' & e.message);
 ### Building from Source
 ```bash
 # Clone repository
-git clone https://github.com/cybersonic/LuCLI.git
+git clone https://github.com/lucee/LuCLI.git
 cd lucli
 
 # Build JAR
@@ -568,6 +571,7 @@ JSON-based prompt system with 14+ built-in themes:
 
 We welcome contributions! Please see:
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) - Contribution guidelines
+- [**changelog.d/README.md**](changelog.d/README.md) - Add a changelog fragment instead of editing `CHANGELOG.md`
 - [**RELEASE_PROCESS.md**](RELEASE_PROCESS.md) - Release and versioning process  
 - [**WARP.md**](WARP.md) - Development setup and architecture
 
@@ -597,7 +601,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ```bash
 # Download and try it now
-wget https://github.com/cybersonic/LuCLI/releases/latest/download/lucli.jar
+wget https://github.com/lucee/LuCLI/releases/latest/download/lucli.jar
 java -jar lucli.jar --version
 
 # Start your first CFML session  
@@ -609,4 +613,4 @@ lucli> cfml "Hello, World!"
 
 **LuCLI** - Making CFML development faster, easier, and more enjoyable from the command line.
 
-*For detailed documentation and examples, explore the documentation/ directory or visit our [GitHub repository](https://github.com/cybersonic/LuCLI).*
+*For detailed documentation and examples, explore the documentation/ directory or visit our [GitHub repository](https://github.com/lucee/LuCLI).*

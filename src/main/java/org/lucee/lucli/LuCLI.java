@@ -100,7 +100,7 @@ import picocli.CommandLine.Spec;
         "  lucli script.cfs arg1 arg2      # Execute CFML script with arguments",
         "  lucli myscript.lucli            # Execute a LuCLI command script",
         "  lucli cfml 'now()'              # Execute CFML expression",
-        "  lucli server start --version 6.2.2.91  # Start server with specific Lucee version",
+        "  lucli server start --version 6.2.2.91  # Start server with a pinned Lucee version",
         "  lucli modules list              # List available modules",
         "  lucli system                    # Show system command help",
         "  lucli system inspect --lucee    # Print Lucee CFConfig as formatted JSON",
