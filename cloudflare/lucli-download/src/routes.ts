@@ -6,11 +6,9 @@ import {
 } from "./env";
 import { isAllowedFile, normalizeVersion, parsePath, type Kind } from "./files";
 import {
-	getLatestRelease,
-	getReleaseByTag,
 	listReleases,
+	lookupRelease,
 	releaseDownloadUrl,
-	tagForVersion,
 	type Release
 } from "./github";
 import {
@@ -184,15 +182,12 @@ async function handleReleases(env: Env, rest: string[]): Promise<Response> {
 	if (rest.length > 2) return notFound();
 
 	let release: Release | "missing" | "error";
-	let versionLabel: string;
 	if (rest[0] === "latest") {
-		release = await getLatestRelease(env);
-		versionLabel = "latest";
+		release = await lookupRelease(env, "latest");
 	} else {
 		const version = normalizeVersion(rest[0]);
 		if (!version) return notFound();
-		versionLabel = version;
-		release = await getReleaseByTag(env, tagForVersion(version));
+		release = await lookupRelease(env, version);
 	}
 
 	if (release === "error") return badGateway();

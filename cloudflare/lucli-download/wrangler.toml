@@ -1,18 +1,16 @@
 # lucli.lucee.org: LuCLI snapshots from R2, releases redirect to GitHub Releases.
-# Do not deploy until the R2 binding and (optionally) the custom domain are in place;
-# see README.md for the console steps.
+# See README.md for the deploy steps and the optional GITHUB_TOKEN secret.
 name = "lucli-download"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"
-# workers.dev is left on so the Worker can be tested before lucli.lucee.org is attached.
+# workers.dev stays on so the Worker can be reached before DNS for lucli.lucee.org is live.
 workers_dev = true
 preview_urls = false
 
-# Attach the hostname after the zone record exists, either in the dashboard
-# or by uncommenting this and deploying:
-# routes = [
-#   { pattern = "lucli.lucee.org", custom_domain = true },
-# ]
+# Custom domain (also attachable in the dashboard). Later deploys keep it.
+routes = [
+  { pattern = "lucli.lucee.org", custom_domain = true },
+]
 
 [observability]
 enabled = true
@@ -25,9 +23,14 @@ bucket_name = "lucee-artifacts"
 [vars]
 R2_PREFIX = "lucli/snapshots/"
 GITHUB_REPO = "lucee/LuCLI"
-# How long a GitHub release lookup (including the latest tag and its asset list) is cached.
+# How long a GitHub release lookup (including the latest tag and its asset list) is treated as fresh.
 RELEASE_CACHE_SECONDS = "300"
+# How long a previously successful lookup may be served if GitHub later fails.
+STALE_CACHE_SECONDS = "86400"
 # Cache-Control max-age for /snapshots/latest/* (the objects are overwritten on every snapshot).
 LATEST_SNAPSHOT_CACHE_SECONDS = "60"
 # Cache-Control max-age for /snapshots/<version>/* (a versioned key is not overwritten).
 VERSIONED_SNAPSHOT_CACHE_SECONDS = "31536000"
+
+# Optional secret, not a [vars] value: wrangler secret put GITHUB_TOKEN
+# Raises the GitHub API rate limit. The Worker works without it.

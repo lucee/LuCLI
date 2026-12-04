@@ -101,15 +101,7 @@ Confirm `workers.dev` is enabled for the first test (it is on in `wrangler.toml`
 
 In the dashboard: open the `lucli-download` Worker → Settings → Domains & Routes → Add → Custom domain → `lucli.lucee.org`. Because the zone is on this account, Cloudflare will create the hostname record. Leave every other `lucee.org` record as it is.
 
-Afterwards, uncomment the `routes` block in `wrangler.toml` so later deploys keep the domain attached:
-
-```toml
-routes = [
-  { pattern = "lucli.lucee.org", custom_domain = true },
-]
-```
-
-If you prefer not to use a custom domain in Wrangler, the dashboard route is enough.
+`wrangler.toml` already lists `lucli.lucee.org` as a custom domain, so later deploys keep the hostname attached.
 
 ### 4. GitHub Action (optional)
 
@@ -183,6 +175,18 @@ curl -sS "$ORIGIN/versions.json"
 
 Follow a 302 with `curl -L` only after you have confirmed the `location` header. `curl -I` on a 302 shows the redirect without downloading the binary from GitHub.
 
+## GitHub lookups
+
+Release listings and redirects come from the GitHub API. A request is retried once on a transient failure (network error, 429, 403, or 5xx). A successful or 404 response is cached; if a later GitHub call fails, the Worker serves that stale entry for up to `STALE_CACHE_SECONDS` (24 hours by default).
+
+If the per-tag lookup fails but the cached or freshly fetched release list does not contain that version, the Worker returns 404, not 502.
+
+Unauthenticated calls share GitHub's 60 requests/hour/IP limit, and Cloudflare Worker colo IPs are shared, so the first request after a deploy can hit that limit. The Worker works without a token. To raise the limit, set a secret (a fine-grained or classic token with public-repo read is enough):
+
+```bash
+npx wrangler secret put GITHUB_TOKEN
+```
+
 ## Configuration
 
 `wrangler.toml` `[vars]`:
@@ -191,6 +195,9 @@ Follow a 302 with `curl -L` only after you have confirmed the `location` header.
 | --- | --- | --- |
 | `R2_PREFIX` | `lucli/snapshots/` | R2 key prefix. Must match `LUCLI_R2_SNAPSHOT_PREFIX` in `snapshot.yml`. |
 | `GITHUB_REPO` | `lucee/LuCLI` | Repository whose Releases are listed and redirected to. |
-| `RELEASE_CACHE_SECONDS` | `300` | Edge cache for GitHub API lookups (latest, by tag, and the list). `0` disables it. |
+| `RELEASE_CACHE_SECONDS` | `300` | How long a GitHub lookup is treated as fresh. `0` always revalidates. |
+| `STALE_CACHE_SECONDS` | `86400` | How long a previously successful lookup may be served if GitHub fails. `0` disables stale serving. |
 | `LATEST_SNAPSHOT_CACHE_SECONDS` | `60` | `Cache-Control` max-age for `/snapshots/latest/*`. |
 | `VERSIONED_SNAPSHOT_CACHE_SECONDS` | `31536000` | `Cache-Control` max-age for `/snapshots/<version>/*`. |
+
+`GITHUB_TOKEN` is a Worker secret, not a `[vars]` value, and is optional.
