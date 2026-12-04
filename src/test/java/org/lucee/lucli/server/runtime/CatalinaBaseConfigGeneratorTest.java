@@ -253,10 +253,12 @@ public class CatalinaBaseConfigGeneratorTest {
         Path setenvSh = catalinaBase.resolve("bin/setenv.sh");
         Path setenvBat = catalinaBase.resolve("bin/setenv.bat");
 
-        // setenv scripts are only written when JVM options are non-empty,
-        // which depends on buildCatalinaOpts. At minimum, the bin dir should exist.
         assertTrue(Files.isDirectory(catalinaBase.resolve("bin")),
-                "bin directory should be created for setenv scripts");
+                "bin directory should be created even when there is nothing to write to setenv");
+        assertFalse(Files.exists(setenvSh),
+                "setenv.sh should be omitted when there are no JVM options and admin is not disabled");
+        assertFalse(Files.exists(setenvBat),
+                "setenv.bat should be omitted when there are no JVM options and admin is not disabled");
     }
 
     @Test
@@ -289,13 +291,19 @@ public class CatalinaBaseConfigGeneratorTest {
 
         generator.generateConfiguration(catalinaBase, config, projectDir, catalinaHome, 0, false);
 
-        String setenvShContent = Files.readString(catalinaBase.resolve("bin/setenv.sh"), StandardCharsets.UTF_8);
-        String setenvBatContent = Files.readString(catalinaBase.resolve("bin/setenv.bat"), StandardCharsets.UTF_8);
-
-        assertFalse(setenvShContent.contains("LUCEE_ADMIN_ENABLED"),
-                "setenv.sh should not set LUCEE_ADMIN_ENABLED when admin.enabled=true");
-        assertFalse(setenvBatContent.contains("LUCEE_ADMIN_ENABLED"),
-                "setenv.bat should not set LUCEE_ADMIN_ENABLED when admin.enabled=true");
+        Path setenvSh = catalinaBase.resolve("bin/setenv.sh");
+        Path setenvBat = catalinaBase.resolve("bin/setenv.bat");
+        // No JVM options and admin enabled: nothing to write, so setenv may be omitted.
+        if (Files.exists(setenvSh)) {
+            String setenvShContent = Files.readString(setenvSh, StandardCharsets.UTF_8);
+            assertFalse(setenvShContent.contains("LUCEE_ADMIN_ENABLED"),
+                    "setenv.sh should not set LUCEE_ADMIN_ENABLED when admin.enabled=true");
+        }
+        if (Files.exists(setenvBat)) {
+            String setenvBatContent = Files.readString(setenvBat, StandardCharsets.UTF_8);
+            assertFalse(setenvBatContent.contains("LUCEE_ADMIN_ENABLED"),
+                    "setenv.bat should not set LUCEE_ADMIN_ENABLED when admin.enabled=true");
+        }
     }
 
     @Test
