@@ -1,5 +1,5 @@
 (function () {
-    const REPO_API_URL = 'https://api.github.com/repos/cybersonic/LuCLI/releases/latest';
+    const REPO_API_URL = 'https://api.github.com/repos/lucee/LuCLI/releases/latest';
 
     function detectOsKey() {
         const platform = (navigator.platform || '').toLowerCase();
@@ -108,7 +108,7 @@
             return;
         }
 
-        const baseUrl = 'https://github.com/cybersonic/LuCLI/releases/download/' + latestTag + '/';
+        const baseUrl = 'https://github.com/lucee/LuCLI/releases/download/' + latestTag + '/';
 
         document.querySelectorAll('[data-file-template]').forEach(link => {
             const template = link.getAttribute('data-file-template');
@@ -119,7 +119,7 @@
 
         const latestReleaseLink = document.getElementById('latest-release-link');
         if (latestReleaseLink) {
-            latestReleaseLink.href = 'https://github.com/cybersonic/LuCLI/releases/tag/' + latestTag;
+            latestReleaseLink.href = 'https://github.com/lucee/LuCLI/releases/tag/' + latestTag;
         }
 
         var unixPinned = document.getElementById('install-command-unix-pinned');
