@@ -2,7 +2,11 @@ export interface Env {
 	ARTIFACTS: R2Bucket;
 	R2_PREFIX?: string;
 	GITHUB_REPO?: string;
+	/** Optional; raises the GitHub API rate limit. Set with `wrangler secret put GITHUB_TOKEN`. */
+	GITHUB_TOKEN?: string;
 	RELEASE_CACHE_SECONDS?: string;
+	/** How long a previously successful GitHub lookup may be served if GitHub later fails. */
+	STALE_CACHE_SECONDS?: string;
 	LATEST_SNAPSHOT_CACHE_SECONDS?: string;
 	VERSIONED_SNAPSHOT_CACHE_SECONDS?: string;
 }
@@ -30,6 +34,10 @@ export function intVar(value: string | undefined, fallback: number): number {
 
 export function releaseCacheSeconds(env: Env): number {
 	return intVar(env.RELEASE_CACHE_SECONDS, 300);
+}
+
+export function staleCacheSeconds(env: Env): number {
+	return intVar(env.STALE_CACHE_SECONDS, 86_400);
 }
 
 export function latestSnapshotCacheSeconds(env: Env): number {

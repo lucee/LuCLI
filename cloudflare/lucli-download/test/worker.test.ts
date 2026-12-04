@@ -95,7 +95,7 @@ async function call(path: string, init: RequestInit = {}, overrides: Partial<Env
 	const request = new Request(ORIGIN + path, init);
 	const res = await worker.fetch(
 		request as never,
-		{ ...(env as unknown as Env), RELEASE_CACHE_SECONDS: "0", ...overrides },
+		{ ...(env as unknown as Env), RELEASE_CACHE_SECONDS: "0", STALE_CACHE_SECONDS: "0", ...overrides },
 		ctx
 	);
 	const body = res.body ? await res.arrayBuffer() : null;
@@ -147,17 +147,65 @@ describe("index and versions", () => {
 	});
 
 	it("returns 502 when the GitHub list call fails", async () => {
-		mockGitHub({
-			...githubRoutes(),
-			"https://api.github.com/repos/lucee/LuCLI/releases?per_page=100": 500
-		});
 		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
 			const req = new Request(input as RequestInfo);
 			if (req.url.includes("/releases?")) return new Response("nope", { status: 500 });
 			return new Response("missing", { status: 404 });
 		});
-		const res = await call("/versions.json", {}, { RELEASE_CACHE_SECONDS: "0" });
+		const res = await call("/versions.json");
 		expect(res.status).toBe(502);
+	});
+
+	it("retries a failed /versions.json list call once and then succeeds", async () => {
+		let listCalls = 0;
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const req = new Request(input as RequestInfo);
+			if (req.url.includes("/releases?")) {
+				listCalls += 1;
+				if (listCalls === 1) return new Response("nope", { status: 503 });
+				return Response.json([V061, V050]);
+			}
+			return new Response("missing", { status: 404 });
+		});
+		const res = await call("/versions.json");
+		expect(res.status).toBe(200);
+		expect(listCalls).toBe(2);
+		const body = (await res.json()) as { latestRelease: string };
+		expect(body.latestRelease).toBe("0.6.1");
+	});
+
+	it("serves a stale /versions.json when a later GitHub call fails", async () => {
+		let listCalls = 0;
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const req = new Request(input as RequestInfo);
+			if (req.url.includes("/releases?")) {
+				listCalls += 1;
+				if (listCalls === 1) return Response.json([V061, V050]);
+				return new Response("nope", { status: 503 });
+			}
+			return new Response("missing", { status: 404 });
+		});
+		const first = await call("/versions.json", {}, { STALE_CACHE_SECONDS: "86400" });
+		expect(first.status).toBe(200);
+		const second = await call("/versions.json", {}, { STALE_CACHE_SECONDS: "86400" });
+		expect(second.status).toBe(200);
+		// first request once, then a revalidation that fails and is retried once before stale is used
+		expect(listCalls).toBe(3);
+		const body = (await second.json()) as { latestRelease: string };
+		expect(body.latestRelease).toBe("0.6.1");
+	});
+
+	it("sends Authorization when GITHUB_TOKEN is set", async () => {
+		const seen: string[] = [];
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+			const req = new Request(input as RequestInfo, init);
+			seen.push(req.headers.get("authorization") ?? "");
+			if (req.url.includes("/releases?")) return Response.json([V061, V050]);
+			return new Response("missing", { status: 404 });
+		});
+		const res = await call("/versions.json", {}, { GITHUB_TOKEN: "test-token" });
+		expect(res.status).toBe(200);
+		expect(seen.some((h) => h === "Bearer test-token")).toBe(true);
 	});
 });
 
@@ -303,8 +351,29 @@ describe("releases redirect to GitHub", () => {
 
 	it("returns 502 when GitHub is unavailable, not a 404", async () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("nope", { status: 503 }));
-		const res = await call(`/releases/${RELEASE}/${RELEASE_LINUX}`, {}, { RELEASE_CACHE_SECONDS: "0" });
+		const res = await call(`/releases/${RELEASE}/${RELEASE_LINUX}`);
 		expect(res.status).toBe(502);
+	});
+
+	it("returns 404 for a missing tag file when the tag lookup fails but the release list has no such version", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+			const req = new Request(input as RequestInfo);
+			if (req.url.includes("/releases/tags/")) return new Response("nope", { status: 503 });
+			if (req.url.includes("/releases?")) return Response.json([V061, V050]);
+			return new Response("missing", { status: 404 });
+		});
+		const file = await call("/releases/9.9.9/lucli-9.9.9-linux");
+		expect(file.status).toBe(404);
+		expect(file.headers.get("location")).toBeNull();
+		expect(await file.text()).toMatch(/not found/i);
+		const listing = await call("/releases/9.9.9");
+		expect(listing.status).toBe(404);
+	});
+
+	it("still 404s a missing tag file when GitHub itself returns 404 for the tag", async () => {
+		const res = await call("/releases/9.9.9/lucli-9.9.9-linux");
+		expect(res.status).toBe(404);
+		expect(res.headers.get("location")).toBeNull();
 	});
 });
 
