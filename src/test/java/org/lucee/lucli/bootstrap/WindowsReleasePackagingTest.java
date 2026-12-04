@@ -14,23 +14,29 @@ import org.junit.jupiter.api.Test;
 class WindowsReleasePackagingTest {
 
     private static final Path RELEASE_WORKFLOW_PATH = Paths.get(".github", "workflows", "release.yml");
+    private static final Path BUILD_ARTIFACTS_SCRIPT_PATH = Paths.get("scripts", "build-artifacts.sh");
     private static final Path CI_WORKFLOW_PATH = Paths.get(".github", "workflows", "ci.yml");
     private static final Path INSTALLER_PATH = Paths.get("content", "assets", "install.ps1");
 
     @Test
     void releaseWorkflowBuildsWindowsExecutableInsteadOfConcatenatedBatchPayload() throws IOException {
         String workflow = Files.readString(RELEASE_WORKFLOW_PATH, StandardCharsets.UTF_8);
+        // the release and snapshot workflows share one build script
+        String script = Files.readString(BUILD_ARTIFACTS_SCRIPT_PATH, StandardCharsets.UTF_8);
 
-        assertTrue(workflow.contains("mvn -DskipTests=true clean package -Pwindows-exe"),
-                "Release workflow should build Launch4j Windows executable artifacts via the windows-exe profile");
-        assertTrue(workflow.contains("zip -j target/lucli-windows.zip target/lucli.exe"),
-                "Release workflow should package lucli.exe into the Windows zip artifact");
-        assertTrue(workflow.contains("cp target/lucli.exe \"target/lucli-$VERSION.exe\""),
-                "Release workflow should publish versioned Windows executable artifacts");
-        assertFalse(workflow.contains("cat src/bin/lucli.bat target/lucli.jar > target/lucli.bat"),
-                "Release workflow should not concatenate lucli.bat and lucli.jar");
-        assertFalse(workflow.contains("zip -j target/lucli-windows.zip target/lucli.bat"),
-                "Release workflow should not package batch payload artifacts as the Windows distribution");
+        assertTrue(workflow.contains("./scripts/build-artifacts.sh"),
+                "Release workflow should build its artifacts with scripts/build-artifacts.sh");
+        assertTrue(script.contains("clean package -Pwindows-exe"),
+                "Build script should build Launch4j Windows executable artifacts via the windows-exe profile");
+        assertTrue(script.contains("zip -q -j target/lucli-windows.zip target/lucli.exe"),
+                "Build script should package lucli.exe into the Windows zip artifact");
+        assertTrue(script.contains("cp target/lucli.exe \"target/lucli-${VERSION}.exe\""),
+                "Build script should publish versioned Windows executable artifacts");
+        assertFalse(workflow.contains("cat src/bin/lucli.bat target/lucli.jar > target/lucli.bat")
+                || script.contains("cat src/bin/lucli.bat target/lucli.jar > target/lucli.bat"),
+                "Release should not concatenate lucli.bat and lucli.jar");
+        assertFalse(script.contains("zip -j target/lucli-windows.zip target/lucli.bat"),
+                "Release should not package batch payload artifacts as the Windows distribution");
     }
 
     @Test

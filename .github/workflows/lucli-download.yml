@@ -1,0 +1,74 @@
+name: lucli-download worker
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/lucli-download/**"
+      - ".github/workflows/lucli-download.yml"
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/lucli-download/**"
+      - ".github/workflows/lucli-download.yml"
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy the Worker to Cloudflare (requires CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: cloudflare/lucli-download
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare/lucli-download/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build (dry run)
+        run: npx wrangler deploy --dry-run --outdir dist
+
+  deploy:
+    name: Deploy to Cloudflare
+    needs: test
+    # never from a pull request; only a manual run with deploy=true, after the secrets exist
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      && github.event.inputs.deploy == 'true'
+      && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: lucli-download-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare/lucli-download/package-lock.json
+      - run: npm ci
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloudflare/lucli-download
+          command: deploy

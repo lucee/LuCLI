@@ -1,0 +1,30 @@
+name: Changelog
+
+# Require a changelog.d fragment on every pull request, and forbid direct edits to
+# CHANGELOG.md. The Release workflow is the only path that writes CHANGELOG.md
+# (it pushes to main, it does not open a pull request). Snapshots do not assemble
+# fragments and do not edit CHANGELOG.md.
+# A PR with the "no changelog" label may omit a fragment (CI-only work, typo fixes, and similar).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changelog:
+    name: Changelog fragment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Self-test the changelog script
+        run: python3 scripts/changelog.py test
+
+      - name: Check this pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/changelog.py check --pr "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}"
