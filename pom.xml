@@ -6,7 +6,7 @@
 
   <groupId>org.lucee</groupId>
   <artifactId>lucli</artifactId>
-  <version>0.7.0.13-SNAPSHOT</version>
+  <version>0.7.0.14-SNAPSHOT</version>
 
 
   <name>LuCLI</name>
