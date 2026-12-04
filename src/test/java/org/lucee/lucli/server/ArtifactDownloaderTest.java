@@ -34,6 +34,7 @@ class ArtifactDownloaderTest {
     private HttpServer server;
     private String base;
     private final Map<String, byte[]> routes = new ConcurrentHashMap<>();
+    private final Map<String, Integer> failCounts = new ConcurrentHashMap<>();
     private final List<String> requests = new CopyOnWriteArrayList<>();
 
     @TempDir
@@ -45,6 +46,13 @@ class ArtifactDownloaderTest {
         server.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
             requests.add(path);
+            Integer remainingFailures = failCounts.get(path);
+            if (remainingFailures != null && remainingFailures > 0) {
+                failCounts.put(path, remainingFailures - 1);
+                exchange.sendResponseHeaders(500, -1);
+                exchange.close();
+                return;
+            }
             byte[] body = routes.get(path);
             if (body == null) {
                 exchange.sendResponseHeaders(404, -1);
@@ -176,6 +184,30 @@ class ArtifactDownloaderTest {
 
         assertFalse(Files.exists(target));
         assertFalse(Files.exists(tmp.resolve("missing.jar.part")));
+    }
+
+    @Test
+    void transientHttp500IsRetriedAndThenSucceeds() throws Exception {
+        Path target = tmp.resolve("flaky.jar");
+        routes.put("/flaky.jar", CONTENT);
+        failCounts.put("/flaky.jar", 2);
+
+        new ArtifactDownloader(settings(DownloadSettings.ChecksumMode.OFF))
+                .download("7.1.2.195", "flaky.jar", "standard", base + "/flaky.jar", target, false);
+
+        assertArrayEquals(CONTENT, Files.readAllBytes(target));
+        assertEquals(3, requests.stream().filter(path -> path.equals("/flaky.jar")).count());
+    }
+
+    @Test
+    void missingFileIsNotRetried() {
+        Path target = tmp.resolve("missing.jar");
+
+        assertThrows(IOException.class, () ->
+                new ArtifactDownloader(settings(DownloadSettings.ChecksumMode.OFF))
+                        .download("7.1.2.195", "missing.jar", "standard", base + "/missing.jar", target, false));
+
+        assertEquals(1, requests.stream().filter(path -> path.equals("/missing.jar")).count());
     }
 
     @Test

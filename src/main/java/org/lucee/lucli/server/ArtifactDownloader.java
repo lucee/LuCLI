@@ -41,6 +41,13 @@ class ArtifactDownloader {
      */
     void download(String version, String fileName, String variant, String url, Path destination, boolean showProgress)
             throws IOException {
+        HttpRetries.call("download " + fileName, () -> {
+            downloadOnce(fileName, url, destination, showProgress);
+            return null;
+        });
+    }
+
+    private void downloadOnce(String fileName, String url, Path destination, boolean showProgress) throws IOException {
         Files.createDirectories(destination.getParent());
 
         DownloadSettings.ChecksumMode mode = settings.getChecksumMode();
@@ -79,6 +86,8 @@ class ArtifactDownloader {
     private String copy(String urlString, Path target, String algorithm, boolean showProgress) throws IOException {
         MessageDigest digest = newDigest(algorithm);
         URLConnection connection = new URL(urlString).openConnection();
+        connection.setConnectTimeout(15_000);
+        connection.setReadTimeout(60_000);
         long contentLength = connection.getContentLengthLong();
         ProgressBar progress = showProgress ? new ProgressBar("Downloading", contentLength > 0 ? contentLength : -1L) : null;
 

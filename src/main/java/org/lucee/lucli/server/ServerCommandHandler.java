@@ -416,6 +416,7 @@ public class ServerCommandHandler {
             }
             
             // Display Tomcat configuration files if requested
+            boolean previewFailed = false;
             if (includeSelection.includesAnyStartPreviewSection()) {
                 result.append("\nGenerated Server Preview:\n");
                 result.append("═══════════════════════════════════════════\n");
@@ -498,6 +499,7 @@ public class ServerCommandHandler {
                     result.append("\n═══════════════════════════════════════════\n");
                 } catch (Exception e) {
                     result.append("\n❌ Error building preview: ").append(e.getMessage()).append("\n");
+                    previewFailed = true;
                 }
             }
             
@@ -505,8 +507,10 @@ public class ServerCommandHandler {
                 appendEnvPreview(result, finalConfig, projectDir, serverManager, agentOverrides);
             }
             
-            result.append("\n✅ Use without --dry-run to start the server with this config.\n");
-            return formatOutput(result.toString(), false);
+            if (!previewFailed) {
+                result.append("\n✅ Use without --dry-run to start the server with this config.\n");
+            }
+            return formatOutput(result.toString(), previewFailed);
         }
         
         // If no agent-related flags were actually set, avoid passing a non-null overrides object
