@@ -1,12 +1,13 @@
 #!/usr/bin/env sh
 set -eu
 
-REPO="${LUCLI_REPO:-lucee/LuCLI}"
+# Binaries are served from lucli.lucee.org. Release assets are published on
+# GitHub Releases and redirected from there; snapshots come from R2.
 BIN_NAME="lucli"
 INSTALL_DIR="${LUCLI_INSTALL_DIR:-}"
 REQUESTED_VERSION="${LUCLI_VERSION:-latest}"
-GH_API="${LUCLI_GITHUB_API:-https://api.github.com}"
-GH_DOWNLOAD_BASE="${LUCLI_DOWNLOAD_BASE:-https://github.com}"
+DOWNLOAD_BASE="${LUCLI_DOWNLOAD_BASE:-https://lucli.lucee.org}"
+DOWNLOAD_BASE="${DOWNLOAD_BASE%/}"
 
 info() { printf '%s\n' "$*"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
@@ -63,24 +64,19 @@ normalize_arch() {
   esac
 }
 
-resolve_latest_tag() {
-  api_url="${GH_API}/repos/${REPO}/releases/latest"
-  body="$(http_get "$api_url")" || err "failed to query GitHub releases API"
-  tag="$(printf '%s' "$body" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
-  [ -n "$tag" ] || err "could not determine latest release tag"
-  printf '%s' "$tag"
+normalize_version() {
+  version="$1"
+  case "$version" in
+    v*) printf '%s' "${version#v}" ;;
+    *) printf '%s' "$version" ;;
+  esac
 }
 
-resolve_tag() {
-  version="$1"
-  if [ "$version" = "latest" ]; then
-    resolve_latest_tag
-    return
-  fi
-  case "$version" in
-    v*) printf '%s' "$version" ;;
-    *) printf 'v%s' "$version" ;;
-  esac
+resolve_latest_version() {
+  body="$(http_get "${DOWNLOAD_BASE}/releases/latest")" || err "failed to query ${DOWNLOAD_BASE}/releases/latest"
+  version="$(printf '%s' "$body" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+  [ -n "$version" ] || err "could not determine the latest release version"
+  printf '%s' "$version"
 }
 
 pick_install_dir() {
@@ -112,16 +108,31 @@ main() {
   # Keep arch detection for future-proofing and visibility.
   info "Detected platform: ${os} (${arch})"
 
-  tag="$(resolve_tag "$REQUESTED_VERSION")"
-  version="${tag#v}"
-  asset="${BIN_NAME}-${version}-${os}"
-  url="${GH_DOWNLOAD_BASE}/${REPO}/releases/download/${tag}/${asset}"
+  case "$REQUESTED_VERSION" in
+    snapshot)
+      asset="${BIN_NAME}-snapshot-${os}"
+      url="${DOWNLOAD_BASE}/snapshots/latest/${asset}"
+      label="snapshot"
+      ;;
+    latest)
+      version="$(resolve_latest_version)"
+      asset="${BIN_NAME}-${version}-${os}"
+      url="${DOWNLOAD_BASE}/releases/${version}/${asset}"
+      label="${version}"
+      ;;
+    *)
+      version="$(normalize_version "$REQUESTED_VERSION")"
+      asset="${BIN_NAME}-${version}-${os}"
+      url="${DOWNLOAD_BASE}/releases/${version}/${asset}"
+      label="${version}"
+      ;;
+  esac
 
   tmp_dir="$(mktemp -d)"
   trap 'rm -rf "$tmp_dir"' EXIT INT TERM
   tmp_bin="${tmp_dir}/${BIN_NAME}"
 
-  info "Downloading ${asset} from ${tag}..."
+  info "Downloading ${asset} from ${label}..."
   download_to "$url" "$tmp_bin" || err "download failed: $url"
   chmod +x "$tmp_bin"
 

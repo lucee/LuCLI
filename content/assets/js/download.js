@@ -1,5 +1,5 @@
 (function () {
-    const REPO_API_URL = 'https://api.github.com/repos/lucee/LuCLI/releases/latest';
+    const LATEST_RELEASE_URL = 'https://lucli.lucee.org/releases/latest';
 
     function detectOsKey() {
         const platform = (navigator.platform || '').toLowerCase();
@@ -108,7 +108,7 @@
             return;
         }
 
-        const baseUrl = 'https://github.com/lucee/LuCLI/releases/download/' + latestTag + '/';
+        const baseUrl = 'https://lucli.lucee.org/releases/' + latestVersion + '/';
 
         document.querySelectorAll('[data-file-template]').forEach(link => {
             const template = link.getAttribute('data-file-template');
@@ -165,34 +165,33 @@
     }
 
     function initDownloadPage() {
-        // Always apply OS detection, even if GitHub is blocked
+        // Always apply OS detection, even if the version list is unavailable
         applyOsDetectionOnly();
         initCopyButtons();
 
         if (!window.fetch) {
-            // Older browsers: we can\'t safely call GitHub; just leave links as-is.
+            // Older browsers: we can\'t safely resolve the latest version; just leave links as-is.
             return;
         }
 
-        fetch(REPO_API_URL, {
+        fetch(LATEST_RELEASE_URL, {
             headers: {
-                'Accept': 'application/vnd.github+json'
+                'Accept': 'application/json'
             }
         })
             .then(function (response) {
                 if (!response.ok) {
-                    throw new Error('GitHub API error: ' + response.status);
+                    throw new Error('version list error: ' + response.status);
                 }
                 return response.json();
             })
             .then(function (data) {
-                var tag = (data && data.tag_name) || '';
-                if (!tag) {
+                var version = (data && data.version) || '';
+                var tag = (data && data.tag) || (version ? ('v' + version) : '');
+                if (!version) {
                     applyOsDetectionOnly();
                     return;
                 }
-
-                var version = tag.replace(/^v/i, '') || tag;
                 configureDownloads(tag, version);
             })
             .catch(function () {

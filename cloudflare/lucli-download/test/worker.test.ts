@@ -113,14 +113,16 @@ afterEach(() => {
 });
 
 describe("index and versions", () => {
-	it("returns a plain-text index at /", async () => {
-		const res = await call("/");
-		expect(res.status).toBe(200);
-		expect(res.headers.get("content-type")).toMatch(/text\/plain/);
-		const body = await res.text();
-		expect(body).toContain("/snapshots/");
-		expect(body).toContain("/releases/");
-		expect(body).toContain("/versions.json");
+	it("redirects / and /index.html to https://lucli.dev/", async () => {
+		for (const path of ["/", "/index.html"]) {
+			const res = await call(path);
+			expect(res.status, path).toBe(302);
+			expect(res.headers.get("location")).toBe("https://lucli.dev/");
+			expect(await res.arrayBuffer()).toHaveProperty("byteLength", 0);
+		}
+		const head = await call("/", { method: "HEAD" });
+		expect(head.status).toBe(302);
+		expect(head.headers.get("location")).toBe("https://lucli.dev/");
 	});
 
 	it("lists releases and snapshots at /versions.json", async () => {
@@ -379,7 +381,7 @@ describe("releases redirect to GitHub", () => {
 
 describe("other paths and methods", () => {
 	it("returns 404 for anything else", async () => {
-		for (const path of ["/foo", "/snapshots/latest", "/releases/0.6.1/lucli/extra", "/index.html", "/favicon.ico"]) {
+		for (const path of ["/foo", "/releases/0.6.1/lucli/extra", "/favicon.ico"]) {
 			if (path === "/snapshots/latest") {
 				// this one is a listing, not 404
 				continue;

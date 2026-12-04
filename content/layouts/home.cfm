@@ -150,13 +150,13 @@
                 <div class="features-grid" style="margin-top: 1rem;">
                     <div class="feature-card">
                         <h3 class="feature-title">1. Install LuCLI</h3>
-                        <p class="feature-description">Grab the latest JAR from GitHub releases:</p>
+                        <p class="feature-description">Grab the latest JAR from lucli.lucee.org:</p>
                         <div class="code-block">
                             curl -L -o lucli.jar \ <br>
-                            <a href="https://github.com/cybersonic/LuCLI/releases/latest/download/lucli.jar">https://github.com/cybersonic/LuCLI/releases/latest/download/lucli.jar</a>
+                            <a href="https://lucli.lucee.org/releases/latest/lucli.jar">https://lucli.lucee.org/releases/latest/lucli.jar</a>
                         </div>
                         <p class="feature-description" style="margin-top: 0.75rem;">
-                            Then run it with Java (or place the <a href="https://github.com/cybersonic/LuCLI/releases/latest/">self‑contained binary</a> on your <code>PATH</code> to
+                            Then run it with Java (or place the <a href="https://github.com/lucee/LuCLI/releases/latest">self‑contained binary</a> on your <code>PATH</code> to
                             use the shorter <code>lucli</code> command.
                         </p>
                     </div>
