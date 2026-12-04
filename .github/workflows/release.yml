@@ -4,12 +4,12 @@ name: Release
 # Input: the release version X.Y.Z (and optionally the next development version, default patch + 1).
 # The run, in order:
 #   1. validates the version (X.Y.Z, tag vX.Y.Z and GitHub release do not exist yet), then runs the full CI
-#   2. commits the release version: pom.xml = X.Y.Z, CHANGELOG.md "## Unreleased" entries moved to "## X.Y.Z"
+#   2. commits the release version: pom.xml = X.Y.Z, changelog.d fragments assembled, "## Unreleased" moved to "## X.Y.Z"
 #   3. builds jar, launchers, exe, deb and checksums, and checks that the jar reports X.Y.Z
 #   4. tags vX.Y.Z on that commit, then JReleaser publishes the GitHub Release, the Homebrew formula and the Scoop manifest
 #   5. pushes the Docker image X.Y.Z and latest
 #   6. commits the next X.Y.Z.1-SNAPSHOT version and pushes it to main (release commit and next-version commit are
-#      pushed together; when main moved during the run only the changelog move and the next version are re-applied
+#      pushed together; when main moved during the run only the changelog assemble/move and the next version are re-applied
 #      on top of it). The push uses GITHUB_TOKEN and appears as github-actions[bot]. The MainBranch ruleset must
 #      list the GitHub Actions app as a bypass actor, or the push is rejected.
 # "dry_run" does everything up to and including the build, runs JReleaser with --dry-run and builds the Docker image
@@ -84,7 +84,7 @@ jobs:
           UNRELEASED="$(./scripts/release.sh unreleased-count)"
           echo "Releasing ${VERSION}, next development version ${NEXT}, ${UNRELEASED} Unreleased changelog entries"
           if [[ "$UNRELEASED" -eq 0 ]] && ! grep -qE "^##[[:space:]]+${VERSION//./\\.}[[:space:]]*$" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no Unreleased entries and no '## ${VERSION}' section, nothing to release"; exit 1
+            echo "::error::No changelog.d fragments, no Unreleased entries in CHANGELOG.md, and no '## ${VERSION}' section, nothing to release"; exit 1
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "next_version=${NEXT}" >> "$GITHUB_OUTPUT"
@@ -138,7 +138,7 @@ jobs:
           echo "START_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           ./scripts/release.sh set-version "$VERSION"
           ./scripts/release.sh changelog-release "$VERSION"
-          git add pom.xml CHANGELOG.md
+          git add pom.xml CHANGELOG.md changelog.d
           git commit -m "Release ${VERSION}"
           git log --stat -1
 
@@ -212,11 +212,11 @@ jobs:
             echo "main did not move, pushing the release commit and the next version"
             git push origin HEAD:main
           else
-            echo "::warning::main moved during the release, re-applying the changelog move and the next version on top of it"
+            echo "::warning::main moved during the release, re-applying the changelog assemble/move and the next version on top of it"
             git checkout -q -B next-version origin/main
             ./scripts/release.sh changelog-release "$VERSION"
             ./scripts/release.sh set-version "$NEXT_VERSION"
-            git add pom.xml CHANGELOG.md
+            git add pom.xml CHANGELOG.md changelog.d
             git commit -m "Set version to ${NEXT_VERSION} after release ${VERSION}"
             git push origin HEAD:main
           fi

@@ -39,3 +39,15 @@ Examples: `lucli server start --version 6.2.2.91`, `lucli server log --type serv
 ## Configuration (lucee.json)
 
 Supports `name`, `version`, `host`, `port`, `https` (e.g. `enabled`, `port`, `redirect`), `monitoring`, `jvm`, `urlRewrite`, `admin`, `agents`, `configurationFile`, `configuration`, `dependencies`, `environments`, etc. See WARP.md for full schema and examples.
+
+## Changelog
+
+Do not edit `CHANGELOG.md` in a pull request. Add a fragment instead:
+
+- Path: `changelog.d/<pr-or-slug>.<type>.md`
+- Types: `added`, `changed`, `fixed`, `removed`, `security`, `deprecated`, `docs`
+- Body: the changelog bullet in the existing style, for example:
+
+  `**Fix: Short Title:** What changed and why.`
+
+The Release workflow assembles the fragments into `CHANGELOG.md` when a release is made. Snapshot publishes do not touch the changelog. A pull request that edits `CHANGELOG.md`, or that has no fragment and no `no changelog` label, fails CI. See [changelog.d/README.md](changelog.d/README.md).

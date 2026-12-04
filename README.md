@@ -571,6 +571,7 @@ JSON-based prompt system with 14+ built-in themes:
 
 We welcome contributions! Please see:
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) - Contribution guidelines
+- [**changelog.d/README.md**](changelog.d/README.md) - Add a changelog fragment instead of editing `CHANGELOG.md`
 - [**RELEASE_PROCESS.md**](RELEASE_PROCESS.md) - Release and versioning process  
 - [**WARP.md**](WARP.md) - Development setup and architecture
 
