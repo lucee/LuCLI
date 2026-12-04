@@ -18,6 +18,11 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     env:
       LUCLI_TEST_VERSION: ${{ github.event.inputs.version || 'latest' }}
+      # Homebrew tap and Scoop bucket, the repository variables of the Release workflow (default: cybersonic)
+      TAP_OWNER: ${{ vars.HOMEBREW_TAP_OWNER || 'cybersonic' }}
+      TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO || 'homebrew-tap' }}
+      BUCKET_OWNER: ${{ vars.SCOOP_BUCKET_OWNER || 'cybersonic' }}
+      BUCKET_REPO: ${{ vars.SCOOP_BUCKET_REPO || 'scoop-bucket' }}
 
     steps:
       - name: Validate Linux installer install
@@ -40,8 +45,8 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          brew tap cybersonic/homebrew-tap
-          brew install cybersonic/homebrew-tap/lucli
+          brew tap "$TAP_OWNER/$TAP_REPO"
+          brew install "$TAP_OWNER/$TAP_REPO/lucli"
           lucli --version
 
       - name: Validate Windows Scoop install
@@ -50,6 +55,6 @@ jobs:
         run: |
           Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
           Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
-          scoop bucket add lucli https://github.com/cybersonic/scoop-bucket.git
+          scoop bucket add lucli "https://github.com/$env:BUCKET_OWNER/$env:BUCKET_REPO.git"
           scoop install lucli/lucli
           lucli --version

@@ -23,16 +23,17 @@ class ServerConfigHelperTest {
     @Test
     void filterSupportedVersions_removesUnsupportedAndDuplicates_preservesOrder() throws Exception {
         List<String> input = Arrays.asList(
-                "7.0.1.100-RC",
-                "6.2.2.91",
+                "7.1.2.195",
+                "6.1.8.29",
                 "6.0.4.10",
                 "5.4.5.17",
-                "6.1.8.29",
+                "6.2.2.91",
+                "8.0.0.1-SNAPSHOT",
                 "6.2.2.91");
 
         List<String> filtered = invokeFilterSupportedVersions(input);
 
-        assertEquals(Arrays.asList("7.0.1.100-RC", "6.2.2.91", "6.1.8.29"), filtered);
+        assertEquals(Arrays.asList("7.1.2.195", "6.2.2.91", "8.0.0.1-SNAPSHOT"), filtered);
     }
 
     @Test
