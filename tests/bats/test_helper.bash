@@ -30,14 +30,16 @@ setup_lucli_home() {
     local shared_express_dir
     tmp_base="${BATS_TEST_TMPDIR:-${BATS_FILE_TMPDIR:-${TMPDIR:-/tmp}}}"
     LUCLI_HOME="$(mktemp -d "${tmp_base%/}/lucli-home.XXXXXX")"
-    shared_express_dir="${HOME}/.lucli/express"
 
-    # Speed up local BATS runs by reusing already-downloaded Lucee Express
-    # distributions from the user's default cache when available.
-    # Symlinking is effectively instant and avoids expensive per-test copies.
-    if [[ -d "${shared_express_dir}" ]]; then
-        ln -s "${shared_express_dir}" "${LUCLI_HOME}/express" 2>/dev/null || true
-    fi
+    # Reuse Tomcat/Lucee downloads across BATS files in this run. Each file still
+    # gets its own LUCLI_HOME (servers, modules, settings stay isolated), but the
+    # runtime cache lives under target/ so a failed Maven fetch is not repeated
+    # from scratch after every teardown.
+    shared_runtime="${LUCLI_ROOT_DIR}/target/lucli-bats-runtime"
+    mkdir -p "${shared_runtime}/express" "${shared_runtime}/jars" "${shared_runtime}/cache"
+    ln -sfn "${shared_runtime}/express" "${LUCLI_HOME}/express"
+    ln -sfn "${shared_runtime}/jars" "${LUCLI_HOME}/jars"
+    ln -sfn "${shared_runtime}/cache" "${LUCLI_HOME}/cache"
 }
 
 cleanup_lucli_home() {
@@ -105,12 +107,26 @@ EOF
     return 1
 }
 
+dump_lucli_output() {
+    echo "status: ${status}" >&2
+    echo "output:" >&2
+    echo "${output}" >&2
+}
+
 assert_success() {
-    [ "${status}" -eq 0 ]
+    if [ "${status}" -ne 0 ]; then
+        echo "expected exit 0" >&2
+        dump_lucli_output
+        return 1
+    fi
 }
 
 assert_failure() {
-    [ "${status}" -ne 0 ]
+    if [ "${status}" -eq 0 ]; then
+        echo "expected a non-zero exit" >&2
+        dump_lucli_output
+        return 1
+    fi
 }
 
 assert_help_exit_code() {
@@ -119,12 +135,20 @@ assert_help_exit_code() {
 
 assert_output_contains() {
     local needle="$1"
-    [[ "${output}" == *"${needle}"* ]]
+    if [[ "${output}" != *"${needle}"* ]]; then
+        echo "output did not contain: ${needle}" >&2
+        dump_lucli_output
+        return 1
+    fi
 }
 
 assert_output_matches() {
     local pattern="$1"
-    [[ "${output}" =~ ${pattern} ]]
+    if [[ ! "${output}" =~ ${pattern} ]]; then
+        echo "output did not match: ${pattern}" >&2
+        dump_lucli_output
+        return 1
+    fi
 }
 
 create_env_test_project() {

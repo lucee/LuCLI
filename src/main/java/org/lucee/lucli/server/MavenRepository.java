@@ -250,24 +250,30 @@ final class MavenRepository {
         return m.find() ? m.group(1).trim() : null;
     }
 
-    /** GET the URL as text; {@code null} on a non-200 or a network failure. */
+    /** GET the URL as text; {@code null} on a non-retryable non-200. Network and 5xx failures are retried. */
     String fetchText(String url) throws IOException {
-        try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(20))
-                    .header("User-Agent", "LuCLI")
-                    .GET()
-                    .build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
+        return HttpRetries.call("GET " + url, () -> {
+            try {
+                HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                        .timeout(Duration.ofSeconds(20))
+                        .header("User-Agent", "LuCLI")
+                        .GET()
+                        .build();
+                HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+                int code = response.statusCode();
+                if (code == 200) {
+                    return response.body();
+                }
+                if (code >= 500 || code == 429) {
+                    throw new IOException("HTTP " + code + " for " + url);
+                }
                 return null;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted while fetching " + url, e);
+            } catch (IllegalArgumentException e) {
+                throw new IOException("Invalid URL " + url, e);
             }
-            return response.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Interrupted while fetching " + url, e);
-        } catch (IllegalArgumentException e) {
-            throw new IOException("Invalid URL " + url, e);
-        }
+        });
     }
 }

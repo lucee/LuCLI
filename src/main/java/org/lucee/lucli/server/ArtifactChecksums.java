@@ -82,18 +82,33 @@ class ArtifactChecksums {
 
     private Optional<String> fetchText(String url) {
         try {
+            return Optional.ofNullable(HttpRetries.call("GET " + url, () -> getText(url)));
+        } catch (IOException e) {
+            return Optional.empty();
+        }
+    }
+
+    private String getText(String url) throws IOException {
+        try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(20))
                     .header("User-Agent", "LuCLI")
                     .GET()
                     .build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            return response.statusCode() == 200 ? Optional.of(response.body()) : Optional.empty();
-        } catch (IOException | IllegalArgumentException e) {
-            return Optional.empty();
+            int code = response.statusCode();
+            if (code == 200) {
+                return response.body();
+            }
+            if (code >= 500 || code == 429) {
+                throw new IOException("HTTP " + code + " for " + url);
+            }
+            return null;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return Optional.empty();
+            throw new IOException("Interrupted while fetching " + url, e);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid URL " + url, e);
         }
     }
 }
