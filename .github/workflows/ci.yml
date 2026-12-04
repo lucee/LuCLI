@@ -216,6 +216,41 @@ jobs:
       if: runner.os == 'Windows'
       run: .\target\lucli.exe --version
 
+
+  # ==================================================
+  # Runtime smoke: start Lucee 6.2 and 7.x and hit a .cfm
+  # ==================================================
+  runtime-smoke:
+    name: Runtime Smoke (Lucee 6.2 and 7.x)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 21
+      uses: actions/setup-java@v4
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Cache Maven dependencies
+      uses: actions/cache@v4
+      with:
+        path: ~/.m2
+        key: ${{ runner.os }}-m2-21-${{ hashFiles('**/pom.xml') }}
+        restore-keys: |
+          ${{ runner.os }}-m2-21-
+          ${{ runner.os }}-m2-
+
+    - name: Build JAR
+      run: mvn -q -DskipTests package
+
+    - name: Start Lucee 6.2 and 7.x and hit a .cfm
+      run: scripts/runtime-smoke.sh
+
   # ==================================================
   # Published APT Repository Smoke Test
   # ==================================================

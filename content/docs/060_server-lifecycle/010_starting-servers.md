@@ -93,13 +93,13 @@ Notes:
 
 ## Choosing Lucee version
 
-Use `--version` to choose a Lucee Express version for this server:
+By default LuCLI uses the latest final Lucee version from the Lucee Maven repository. Use `--version` to pin a specific version for this server:
 
 ```bash
 lucli server start --version 6.2.2.91
 ```
 
-The chosen version is recorded in `lucee.json` under `version`. LuCLI downloads the engine the first time it is needed, then reuses the cached copy for subsequent starts.
+A version you pin is recorded in `lucee.json` under `lucee.version`. If you do not pin one, `lucee.json` is left without a version so later starts keep following the latest final release. LuCLI downloads the engine the first time it is needed, then reuses the cached copy for subsequent starts.
 
 ## Prewarm runtime artifacts (`--prewarm`)
 

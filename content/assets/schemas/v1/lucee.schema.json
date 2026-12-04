@@ -25,8 +25,7 @@
       "properties": {
         "version": {
           "type": "string",
-          "description": "Lucee engine version to use for this server instance (e.g. '6.2.2.91', '7.0.0.346-RC').",
-          "default": "6.2.2.91"
+          "description": "Lucee engine version to pin for this server instance (e.g. '6.2.2.91', '7.0.0.346-RC'). When omitted, LuCLI uses the latest final release from the Lucee Maven repository."
         },
         "variant": {
           "type": "string",
