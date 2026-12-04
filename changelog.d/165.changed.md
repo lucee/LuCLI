@@ -1,0 +1,1 @@
+**Change: Changelog Fragments:** Pull requests add a file under `changelog.d/` instead of editing `CHANGELOG.md`, so they no longer conflict on the same changelog lines. The Release workflow assembles the fragments into the released version section. A CI check fails a pull request that edits `CHANGELOG.md` or that has no fragment, unless it has the `no changelog` label.

@@ -41,7 +41,8 @@ mvn clean package -Pbinary
 
 ## Documentation and Changelog
 - Update docs when behavior or command usage changes.
-- Add a short bullet to `CHANGELOG.md` under `## Unreleased` for user-facing changes.
+- For user-facing changes, add a fragment under `changelog.d/` (`<slug>.<type>.md`, for example `changelog.d/151.fixed.md`). Do not edit `CHANGELOG.md` in a pull request; the Release workflow assembles the fragments into the released version section. See [changelog.d/README.md](changelog.d/README.md).
+- If the change has no user-facing changelog entry (typos, CI-only wiring, and similar), add the `no changelog` label instead of a fragment.
 - Keep examples aligned with current Java/LuCLI requirements.
 
 ## Pull Request Guidelines

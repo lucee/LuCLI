@@ -182,3 +182,7 @@ Append new entries at the bottom under the appropriate date/session.
 - For `deps install` lifecycle behavior, hook execution should be wired at `InstallCommand.call()` (root command scope), not inside recursive project install helpers; this ensures `events.before/after.depsInstall` run exactly once per direct command invocation and avoids accidental re-execution during nested dependency installs.
 - For Debian distribution support in this repo, the most maintainable path is: build the self-executing `target/lucli` binary in `release.yml`, wrap it into `target/lucli_<version>_amd64.deb` via `scripts/build-deb.sh`, publish the `.deb` with JReleaser `files.artifacts`, then generate APT metadata inside `.github/workflows/static.yml` so the existing Markspresso Pages deployment publishes both docs and apt content in one `public` artifact.
 - For CI coverage of the published apt repository, add the smoke check to the standard `ci.yml` as a dedicated Linux job gated to `push` on `main/master` (not `pull_request` or `workflow_call`) so release-gating reusable workflow runs and fork PRs are not made flaky by external apt publish timing.
+
+## 2026-12-04
+
+- Changelog entries for in-progress work live in `changelog.d/<slug>.<type>.md`, not under `## Unreleased` in `CHANGELOG.md`. Pull requests that edit `CHANGELOG.md` fail CI. The Release workflow (`scripts/changelog.py release` via `scripts/release.sh changelog-release`) assembles the fragments and moves them into the released version section; the Snapshot workflow must not assemble or edit the changelog.

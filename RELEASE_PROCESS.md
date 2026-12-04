@@ -16,10 +16,10 @@ Releases use `MAJOR.MINOR.PATCH`. Development versions are `MAJOR.MINOR.PATCH.BU
 - **Major** (`X.0.0`): breaking changes (removed/renamed commands, incompatible config/output changes, or runtime requirement changes).
 
 When in doubt: if users/scripts should not need changes, use **patch**; if behavior/features expand in user-facing ways, use **minor**; if users/scripts must change, use **major**.
-`./scripts/release.sh suggest-bump` suggests one from the entries under `## Unreleased` in `CHANGELOG.md`.
+`./scripts/release.sh suggest-bump` suggests one from the entries under `## Unreleased` in `CHANGELOG.md` and from any files in `changelog.d/`.
 
 ## Changelog
-Every change adds a bullet under `## Unreleased` in `CHANGELOG.md`. The Release workflow moves those bullets to the section of the released version.
+Every user-facing change adds a file under `changelog.d/` (`<slug>.<type>.md`). Pull requests must not edit `CHANGELOG.md`. The Release workflow assembles the fragments (together with any bullets already under `## Unreleased`) into the section of the released version and deletes the fragment files. Snapshot publishes do not assemble fragments and do not edit `CHANGELOG.md`. See [changelog.d/README.md](changelog.d/README.md).
 
 ## Snapshots (every push to main)
 The `Snapshot` workflow runs CI (`ci.yml`, without macOS so a runner shortage cannot block the publish) and, when it is green, publishes a build of the tip of `main`:
@@ -45,12 +45,12 @@ Run `Release` from `main` with:
 - `dry_run`: build and run JReleaser with `--dry-run`, without tag, release, push or commit (may run from any branch)
 
 The workflow:
-1. validates the version (`X.Y.Z`, no tag `vX.Y.Z` or GitHub release yet, something to release in `CHANGELOG.md`) and runs the full CI
-2. commits `Release X.Y.Z` locally (`pom.xml` = `X.Y.Z`, the `## Unreleased` entries moved to `## X.Y.Z`)
+1. validates the version (`X.Y.Z`, no tag `vX.Y.Z` or GitHub release yet, something to release: a `changelog.d` fragment, an Unreleased bullet, or an existing `## X.Y.Z` section) and runs the full CI
+2. commits `Release X.Y.Z` locally (`pom.xml` = `X.Y.Z`, changelog fragments assembled and the `## Unreleased` entries moved to `## X.Y.Z`)
 3. builds the jar, launchers, Windows exe, `.deb` and checksums, and checks that the jar reports `X.Y.Z`
 4. tags `vX.Y.Z` on that commit and runs JReleaser: GitHub Release, Homebrew formula, Scoop manifest
 5. pushes the Docker image `X.Y.Z` and `latest`
-6. commits the next `X.Y.Z.1-SNAPSHOT` version and pushes it to `main` (as `github-actions[bot]`, with `GITHUB_TOKEN`). If `main` moved during the run, only the changelog move and the next version are re-applied on top of the new `main` (the tag stays on the release commit). This also needs the GitHub Actions bypass on the MainBranch ruleset.
+6. commits the next `X.Y.Z.1-SNAPSHOT` version and pushes it to `main` (as `github-actions[bot]`, with `GITHUB_TOKEN`). If `main` moved during the run, only the changelog assemble/move and the next version are re-applied on top of the new `main` (the tag stays on the release commit). This also needs the GitHub Actions bypass on the MainBranch ruleset.
 
 A failed run can be started again with the same version as long as no tag `vX.Y.Z` exists. If it failed after the tag was pushed, delete the tag (and any partial GitHub Release) first.
 
@@ -78,13 +78,13 @@ R2 not configured at all: the snapshot workflow skips the R2 upload with a warni
 ./scripts/release.sh next-snapshot-version 0.7.0     # 0.7.1.1-SNAPSHOT
 ./scripts/release.sh bump-snapshot-version 0.7.0.1-SNAPSHOT   # 0.7.0.2-SNAPSHOT
 ./scripts/release.sh set-version <version>           # used by the workflows
-./scripts/release.sh changelog-release <version>     # used by the workflow
+./scripts/release.sh changelog-release <version>     # used by the workflow (assembles changelog.d fragments, then moves ## Unreleased)
 ./scripts/build-artifacts.sh <version> [--deb]       # the build the workflows use
 ```
 
 ## Troubleshooting
 - Release refused with "already exists": a tag `vX.Y.Z` or GitHub Release for that version exists, pick another version.
-- Release refused with "nothing to release": `## Unreleased` in `CHANGELOG.md` has no bullets and there is no `## X.Y.Z` section.
+- Release refused with "nothing to release": there are no `changelog.d` fragments, `## Unreleased` in `CHANGELOG.md` has no bullets, and there is no `## X.Y.Z` section.
 - Snapshot red on `R2 is partly configured`: set all four R2 settings, or none.
 - Snapshot or release bump push rejected by the MainBranch ruleset: add the **GitHub Actions** app (id `15368`) as a bypass actor. Pushes appear as `github-actions[bot]`.
 - `APT Install Smoke` only checks an already published apt repository; it is skipped while `https://lucli.dev/apt/gpg.key` is not available and never blocks a snapshot or a release.
