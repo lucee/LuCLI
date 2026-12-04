@@ -1,0 +1,1 @@
+**Fix: Pinned Installer Examples Now Pass LUCLI_VERSION to the Shell:** `LUCLI_VERSION` must be set on the `sh` side of the pipe (`curl -LsSf https://lucli.dev/install.sh | LUCLI_VERSION=0.2.1 sh`). The previous form set it only on `curl`, so a pinned install silently installed the latest release.

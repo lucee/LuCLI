@@ -32,7 +32,7 @@ jobs:
           if [ "$LUCLI_TEST_VERSION" = "latest" ]; then
             curl -LsSf https://lucli.dev/install.sh | sh
           else
-            LUCLI_VERSION="$LUCLI_TEST_VERSION" curl -LsSf https://lucli.dev/install.sh | sh
+            curl -LsSf https://lucli.dev/install.sh | LUCLI_VERSION="$LUCLI_TEST_VERSION" sh
           fi
 
           if command -v lucli >/dev/null 2>&1; then

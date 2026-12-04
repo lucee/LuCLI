@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -NoProfile -Command "irm https://lucli.dev/in
 Install a specific version:
 
 ```bash
-LUCLI_VERSION=0.2.1 curl -LsSf https://lucli.dev/install.sh | sh
+curl -LsSf https://lucli.dev/install.sh | LUCLI_VERSION=0.2.1 sh
 ```
 
 ```powershell

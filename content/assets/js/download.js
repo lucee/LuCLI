@@ -124,7 +124,7 @@
 
         var unixPinned = document.getElementById('install-command-unix-pinned');
         if (unixPinned) {
-            unixPinned.textContent = 'LUCLI_VERSION=' + latestVersion + ' curl -LsSf https://lucli.dev/install.sh | sh';
+            unixPinned.textContent = 'curl -LsSf https://lucli.dev/install.sh | LUCLI_VERSION=' + latestVersion + ' sh';
         }
 
         var winPinned = document.getElementById('install-command-win-pinned');
