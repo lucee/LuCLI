@@ -70,7 +70,7 @@ exec zsh
 LuCLI uses a **dynamic completion system** for Lucee versions that automatically stays up-to-date:
 
 **1. Hidden `versions-list` Command**
-- Fetches available Lucee versions from `https://update.lucee.org/rest/update/provider/list`
+- Fetches available Lucee versions from the Lucee Maven repository (`maven-metadata.xml`)
 - Caches results in `~/.lucli/lucee-versions.json` for 24 hours
 - Falls back to cache if API is unavailable
 - Called automatically by shell completion scripts
@@ -100,7 +100,7 @@ LuCLI uses a **dynamic completion system** for Lucee versions that automatically
 
 **VersionsListCommand** (`cli/commands/VersionsListCommand.java`)
 - Hidden command used by completion scripts to fetch Lucee versions
-- Fetches from `https://update.lucee.org/rest/update/provider/list` and caches results for 24 hours
+- Fetches from the Lucee Maven repository (`maven-metadata.xml`) and caches results for 24 hours
 
 ## Testing
 

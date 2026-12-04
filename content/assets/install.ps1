@@ -1,7 +1,7 @@
 param(
     [string]$Version = "",
     [string]$InstallDir = "",
-    [string]$Repo = "cybersonic/LuCLI"
+    [string]$Repo = "lucee/LuCLI"
 )
 
 $ErrorActionPreference = "Stop"

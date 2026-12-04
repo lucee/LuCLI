@@ -225,8 +225,6 @@ public class LuceeServerManager {
         }
     }
     
-    private static final String LUCEE_CDN_URL_TEMPLATE = "https://cdn.lucee.org/lucee-express-{version}.zip";
-    private static final String DEFAULT_VERSION = "6.2.2.91";
     private static final String LUCEE_WARMUP_ENV_KEY = "LUCEE_ENABLE_WARMUP";
     private static final String LUCEE_WARMUP_ENV_VALUE = "true";
     private static final String LUCEE_WARMUP_JVM_ARG_PREFIX = "-Dlucee.enable.warmup=";
@@ -237,11 +235,6 @@ public class LuceeServerManager {
     private static final String ENVIRONMENT_MARKER = ".environment";
     private static final java.util.regex.Pattern LUCEE_JAR_FILE_PATTERN =
             java.util.regex.Pattern.compile("^lucee(?:-(light|zero))?-(.+)\\.jar$");
-
-    // Lucee engine JAR variants
-    private static final String LUCEE_JAR_STANDARD_TEMPLATE = "https://cdn.lucee.org/lucee-{version}.jar";
-    private static final String LUCEE_JAR_LIGHT_TEMPLATE = "https://cdn.lucee.org/lucee-light-{version}.jar";
-    private static final String LUCEE_JAR_ZERO_TEMPLATE = "https://cdn.lucee.org/lucee-zero-{version}.jar";
 
     private final Path lucliHome;
     private final Path expressDir;
@@ -2297,118 +2290,37 @@ public class LuceeServerManager {
         LuceeServerConfig.validateLuceeVersionSupportForRuntime(version, "lucee-express");
         Path versionDir = expressDir.resolve(version);
         
-        if (Files.exists(versionDir)) {
-            // Already downloaded
-            return versionDir;
-        }
-        
-        // Download and extract Lucee Express
-        String downloadUrl = LUCEE_CDN_URL_TEMPLATE.replace("{version}", version);
-        Path zipFile = expressDir.resolve("lucee-express-" + version + ".zip");
-        
-        System.out.println("Downloading Lucee Express " + version + "...");
-        downloadFile(downloadUrl, zipFile);
-        
-        System.out.println("Extracting Lucee Express...");
-        extractZipFile(zipFile, versionDir);
-        
-        // Set execute permissions on shell scripts
-        setExecutePermissions(versionDir);
-        
-        // Clean up zip file
-        Files.deleteIfExists(zipFile);
-        
-        return versionDir;
+        DownloadSettings downloads = DownloadSettings.load();
+        Path cacheDir = lucliHome.resolve("cache").resolve("tomcat");
+        return new LucliRuntimeAssembler(downloads, expressDir, jarsDir, cacheDir)
+                .ensureRuntime(version);
     }
 
     /**
      * Ensure the Lucee engine JAR for the specified version and variant is available.
      *
-     * @param version the Lucee version (e.g. "6.2.4.24"); when null/blank, DEFAULT_VERSION is used
+     * @param version the Lucee version (e.g. "6.2.4.24"); when null/blank, the latest final release is used
      * @param variant one of "standard", "light", or "zero" (case-insensitive)
      * @return the path to the downloaded JAR inside the LuCLI jars directory
      */
     public Path ensureLuceeJar(String version, String variant) throws Exception {
         String effectiveVersion = (version == null || version.trim().isEmpty())
-                ? DEFAULT_VERSION
+                ? LatestLuceeVersion.resolve()
                 : version.trim();
 
         String effectiveVariant = (variant == null || variant.trim().isEmpty())
                 ? "standard"
                 : variant.trim().toLowerCase();
 
-        String downloadUrl;
-        String jarFileName;
-
-        switch (effectiveVariant) {
-            case "standard":
-                downloadUrl = LUCEE_JAR_STANDARD_TEMPLATE.replace("{version}", effectiveVersion);
-                jarFileName = "lucee-" + effectiveVersion + ".jar";
-                break;
-            case "light":
-                downloadUrl = LUCEE_JAR_LIGHT_TEMPLATE.replace("{version}", effectiveVersion);
-                jarFileName = "lucee-light-" + effectiveVersion + ".jar";
-                break;
-            case "zero":
-                downloadUrl = LUCEE_JAR_ZERO_TEMPLATE.replace("{version}", effectiveVersion);
-                jarFileName = "lucee-zero-" + effectiveVersion + ".jar";
-                break;
-            default:
-                throw new IllegalArgumentException(
-                        "Unknown Lucee JAR variant '" + variant + "'. Supported variants: standard, light, zero.");
+        if (!effectiveVariant.equals("standard") && !effectiveVariant.equals("light") && !effectiveVariant.equals("zero")) {
+            throw new IllegalArgumentException(
+                    "Unknown Lucee JAR variant '" + variant + "'. Supported variants: standard, light, zero.");
         }
 
-        Path jarPath = jarsDir.resolve(jarFileName);
-        if (Files.exists(jarPath)) {
-            // Already downloaded
-            return jarPath;
-        }
-
-        System.out.println("Downloading Lucee " + effectiveVariant + " JAR " + effectiveVersion + "...");
-        downloadFile(downloadUrl, jarPath);
-
-        return jarPath;
-    }
-    
-    /**
-     * Download a file from URL with progress bar
-     */
-    private void downloadFile(String urlString, Path destinationFile) throws IOException {
-        Files.createDirectories(destinationFile.getParent());
-        
-        URL url = new URL(urlString);
-        try {
-            var connection = url.openConnection();
-            long contentLength = connection.getContentLengthLong();
-            
-            try (InputStream in = connection.getInputStream();
-                 OutputStream out = Files.newOutputStream(destinationFile)) {
-                
-                byte[] buffer = new byte[8192];
-                long totalBytesRead = 0;
-                int bytesRead;
-                ProgressBar progressBar = new ProgressBar("Downloading", contentLength > 0 ? contentLength : -1L);
-                
-                while ((bytesRead = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, bytesRead);
-                    totalBytesRead += bytesRead;
-                    progressBar.update(totalBytesRead);
-                }
-                progressBar.complete("Download complete!");
-            }
-        } catch (IOException e) {
-            // Fallback to simple download if progress fails
-            System.out.println("\nProgress display failed, continuing with simple download...");
-            try (InputStream in = url.openStream();
-                 OutputStream out = Files.newOutputStream(destinationFile)) {
-                
-                byte[] buffer = new byte[8192];
-                int bytesRead;
-                while ((bytesRead = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, bytesRead);
-                }
-            }
-        }
+        DownloadSettings downloads = DownloadSettings.load();
+        Path cacheDir = lucliHome.resolve("cache").resolve("tomcat");
+        return new LucliRuntimeAssembler(downloads, expressDir, jarsDir, cacheDir)
+                .ensureLuceeJar(effectiveVersion, effectiveVariant);
     }
     
     /**
