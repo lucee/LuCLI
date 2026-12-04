@@ -80,7 +80,7 @@ public class ServerCommand implements Callable<Integer> {
 
         @Option(
                 names = {"-v", "--version"},
-                description = "Lucee version to use (e.g., 6.2.2.91)",
+                description = "Lucee version to pin (omit to use the latest final release)",
                 completionCandidates = LuceeVersionCandidates.class
         )
         private String version;
@@ -399,7 +399,7 @@ public class ServerCommand implements Callable<Integer> {
 
         @Option(
                 names = {"-v", "--version"},
-                description = "Lucee version to use (e.g., 6.2.2.91)",
+                description = "Lucee version to pin (omit to use the latest final release)",
                 completionCandidates = LuceeVersionCandidates.class
         )
         private String version;
