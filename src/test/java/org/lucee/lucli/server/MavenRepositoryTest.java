@@ -153,4 +153,33 @@ class MavenRepositoryTest {
         assertEquals(base + "/central/org/apache/tomcat/tomcat/11.0.29/tomcat-11.0.29.zip", r.url);
         assertNull(new MavenRepository(base).fetchText(base + "/missing"));
     }
+
+    @Test
+    void latestFinal_skipsQualifiersAndComparesNumerically() {
+        List<String> versions = List.of(
+                "8.0.0.99",
+                "8.0.0.310-RC",
+                "8.0.0.310",
+                "8.0.0.311-SNAPSHOT",
+                "8.0.1.1-BETA",
+                "8.0.1.2-ALPHA",
+                "7.1.2.195",
+                "6.1.8.29"
+        );
+        // 8.0.0.310 is numerically newer than 8.0.0.99; 6.1.8.29 is below the 6.2 floor;
+        // qualified 8.0.1.x versions are not finals.
+        assertEquals("8.0.0.310", MavenRepository.latestFinal(versions));
+        assertTrue(MavenRepository.isFinalRelease("8.0.0.310"));
+        assertTrue(!MavenRepository.isFinalRelease("8.0.0.310-RC"));
+        assertTrue(!MavenRepository.isFinalRelease("8.0.1.1-BETA"));
+        assertTrue(!MavenRepository.isFinalRelease("8.0.1.2-ALPHA"));
+        assertTrue(!MavenRepository.isFinalRelease("8.0.0.311-SNAPSHOT"));
+    }
+
+    @Test
+    void latestFinal_returnsNullWhenOnlyPrereleases() {
+        assertNull(MavenRepository.latestFinal(List.of("8.0.0.310-RC", "7.1.2.195-SNAPSHOT")));
+        assertNull(MavenRepository.latestFinal(List.of()));
+        assertNull(MavenRepository.latestFinal(null));
+    }
 }

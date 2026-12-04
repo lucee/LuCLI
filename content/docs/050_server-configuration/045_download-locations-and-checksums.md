@@ -11,6 +11,8 @@ LuCLI builds its own Lucee runtime rather than downloading a pre-built Express p
 
 The list of available Lucee versions comes from that same Lucee Maven repository (`org/lucee/lucee/maven-metadata.xml`). SNAPSHOT versions are resolved through the version's own `maven-metadata.xml`, so a timestamped jar is used when the repository publishes one.
 
+By default LuCLI uses the **latest final** Lucee version from that metadata: versions with an `-RC`, `-BETA`, `-ALPHA` or `-SNAPSHOT` qualifier are skipped, and versions are compared numerically (so `8.0.0.310` is newer than `8.0.0.99`). The resolved version is cached briefly. If the repository cannot be reached, LuCLI falls back to the newest final version already installed under `~/.lucli/express/`. Pin a version in `lucee.json` (`lucee.version`) or with `--version`.
+
 The minimum Lucee version is **6.2.0.0**. The default Tomcat version is **11.0.29**, and it is configurable. LuCLI itself requires **Java 21 or newer**.
 
 Lucee 6.2.x still uses the javax API internally. On Tomcat 11 LuCLI therefore installs the Jakarta wrapper servlet classes (`lucee.loader.servlet.jakarta.CFMLServlet` and `RestServlet`) and adds the javax servlet, JSP and EL API jars from Maven Central to the runtime classpath, as documented in the Lucee [javax vs jakarta](https://docs.lucee.org/recipes/javax-vs-jakarta.html) and [Servlet Configuration](https://docs.lucee.org/recipes/servlet-configuration.html) recipes. Lucee 7.0 and newer are Jakarta-native, so those extra jars are not added.

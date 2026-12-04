@@ -744,9 +744,7 @@ public class LucliCompleter implements Completer {
      * Complete Lucee version numbers
      */
     private void completeServerVersions(String partial, List<Candidate> candidates) {
-        // Common Lucee versions
-        String[] versions = {"7.1.2.195", "7.1.2.191", "7.0.1.100-RC"};
-        
+        List<String> versions = new org.lucee.lucli.server.ServerConfigHelper().getAvailableVersions();
         for (String version : versions) {
             if (version.startsWith(partial)) {
                 String displayValue = version;
@@ -1205,20 +1203,7 @@ public class LucliCompleter implements Completer {
                         }
                     }
                 } catch (Exception e) {
-                    // Fallback to common versions (including 7.x versions)
-                    String[] versions = {"7.1.2.195", "7.1.2.191", "7.0.1.100-RC"};
-                    for (String version : versions) {
-                        if (version.startsWith(valuePartial)) {
-                            String completion = version;  // Just complete the version part
-                            String displayValue = version;
-                            
-                            if (commandProcessor.getSettings().showEmojis()) {
-                                displayValue = "⚡ " + version;
-                            }
-                            
-                            candidates.add(new Candidate(completion, displayValue, "version-values", "Lucee version " + version, null, null, true));
-                        }
-                    }
+                    // getAvailableVersions already falls back to locally installed versions
                 }
                 break;
                 

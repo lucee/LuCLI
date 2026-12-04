@@ -47,7 +47,7 @@ public class LuceeServerConfig {
         /**
          * @deprecated Top-level "version" now refers to the app/project version.
          * Lucee engine version should be specified under the "lucee" block:
-         * {@code "lucee": { "version": "7.1.2.195" }}.
+         * {@code "lucee": { "version": "6.2.2.91" }}.
          * This field is kept for backward-compatible deserialization of legacy
          * lucee.json files. Use {@link LuceeServerConfig#getLuceeVersion(ServerConfig)}
          * to obtain the effective Lucee engine version.
@@ -58,7 +58,7 @@ public class LuceeServerConfig {
         /**
          * Lucee engine configuration (version and variant).
          * New-format lucee.json files should use this block:
-         * {@code "lucee": { "version": "7.1.2.195", "variant": "standard" }}
+         * {@code "lucee": { "version": "6.2.2.91", "variant": "standard" }}
          */
         public LuceeEngineConfig lucee;
         /**
@@ -293,10 +293,11 @@ public class LuceeServerConfig {
      */
     public static class LuceeEngineConfig {
         /**
-         * Lucee engine version (e.g. "7.1.2.195", "7.0.0.346-RC").
+         * Lucee engine version (e.g. "6.2.2.91", "7.0.0.346-RC").
          * Classifiers like -RC or -SNAPSHOT are part of this string.
+         * When omitted, LuCLI uses the latest final release from the Lucee Maven repository.
          */
-        public String version = DownloadSettings.DEFAULT_LUCEE_VERSION;
+        public String version;
 
         /**
          * Lucee JAR variant: "standard" (default), "light", or "zero".
@@ -535,22 +536,22 @@ public class LuceeServerConfig {
     /**
      * Get the effective Lucee engine version for a server configuration.
      * Prefers {@code config.lucee.version}, falls back to the deprecated
-     * top-level {@code config.version}.
+     * top-level {@code config.version}, and otherwise resolves the latest
+     * final release from the Lucee Maven repository.
      */
     public static String getLuceeVersion(ServerConfig config) {
-        if (config == null) {
-            return DownloadSettings.DEFAULT_LUCEE_VERSION;
+        if (config != null) {
+            if (config.lucee != null && config.lucee.version != null
+                    && !config.lucee.version.trim().isEmpty()) {
+                return config.lucee.version;
+            }
+            @SuppressWarnings("deprecation")
+            String legacy = config.version;
+            if (legacy != null && !legacy.trim().isEmpty() && LUCEE_VERSION_PATTERN.matcher(legacy.trim()).matches()) {
+                return legacy.trim();
+            }
         }
-        if (config.lucee != null && config.lucee.version != null
-                && !config.lucee.version.trim().isEmpty()) {
-            return config.lucee.version;
-        }
-        @SuppressWarnings("deprecation")
-        String legacy = config.version;
-        if (legacy != null && !legacy.trim().isEmpty() && LUCEE_VERSION_PATTERN.matcher(legacy.trim()).matches()) {
-            return legacy.trim();
-        }
-        return DownloadSettings.DEFAULT_LUCEE_VERSION;
+        return LatestLuceeVersion.resolve();
     }
 
     /**
@@ -2031,7 +2032,7 @@ public class LuceeServerConfig {
         ServerConfig config = new ServerConfig();
         config.name = projectDir.getFileName().toString();
 
-        // Populate the new lucee block with defaults
+        // Populate the new lucee block. Leave version unset so the latest final release is used until the user pins one.
         config.lucee = new LuceeEngineConfig();
         
         // Try to find the LuCLI home directory to check existing servers
@@ -2124,7 +2125,7 @@ public class LuceeServerConfig {
     /**
      * Get LuCLI home directory
      */
-    private static Path getLucliHome() {
+    static Path getLucliHome() {
         String lucliHomeStr = System.getProperty("lucli.home");
         if (lucliHomeStr == null) {
             lucliHomeStr = System.getenv("LUCLI_HOME");

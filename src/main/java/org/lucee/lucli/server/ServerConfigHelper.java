@@ -136,15 +136,13 @@ public class ServerConfigHelper {
                 // Ignore cache load errors
             }
             
-            // Final fallback to hardcoded versions
-            return filterSupportedVersions(Arrays.asList(
-                DownloadSettings.DEFAULT_LUCEE_VERSION, "7.1.2.191", "7.0.1.100-RC"
-            ));
+            // Final fallback: versions already installed locally
+            return filterSupportedVersions(LatestLuceeVersion.installedFinals(LuceeServerConfig.getLucliHome()));
         }
     }
 
     /**
-     * Keep only LuCLI-supported Lucee versions (>= 6.1), preserving source order.
+     * Keep only LuCLI-supported Lucee versions (>= 6.2), preserving source order.
      */
     private List<String> filterSupportedVersions(List<String> versions) {
         if (versions == null || versions.isEmpty()) {

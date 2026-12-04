@@ -126,8 +126,14 @@ public class LuceeServerConfigTest {
         LuceeServerConfig.ServerConfig config = LuceeServerConfig.createDefaultConfig(tempDir);
         
         assertEquals(tempDir.getFileName().toString(), config.name);
-        // Note: Default version may change - just verify it's set
-        assertNotNull(LuceeServerConfig.getLuceeVersion(config));
+        // No version is pinned on a default config; the latest final is resolved on demand.
+        assertNull(config.lucee.version);
+        LatestLuceeVersion.setResolvedForTests("8.0.0.310");
+        try {
+            assertEquals("8.0.0.310", LuceeServerConfig.getLuceeVersion(config));
+        } finally {
+            LatestLuceeVersion.clearForTests();
+        }
         // Default port should be in the expected range (8000-8999)
         assertTrue(config.port >= 8000 && config.port <= 8999,
             "Default port should be in range 8000-8999, was: " + config.port);
@@ -149,7 +155,7 @@ public class LuceeServerConfigTest {
         assertNotNull(config.environments);
         // New lucee block should be populated by default
         assertNotNull(config.lucee);
-        assertEquals("7.1.2.195", config.lucee.version);
+        assertNull(config.lucee.version);
         assertEquals("standard", config.lucee.variant);
         assertFalse(config.urlRewrite.enabled,
             "URL rewrite should be disabled by default unless explicitly enabled");
@@ -314,13 +320,18 @@ public class LuceeServerConfigTest {
     }
 
     @Test
-    void getLuceeVersion_fallsBackToDefault() {
-        LuceeServerConfig.ServerConfig config = new LuceeServerConfig.ServerConfig();
-        config.version = "1.0.0";
-        config.lucee = null;
-        config.version = null;
+    void getLuceeVersion_fallsBackToLatestFinal() {
+        LatestLuceeVersion.setResolvedForTests("8.0.0.310");
+        try {
+            LuceeServerConfig.ServerConfig config = new LuceeServerConfig.ServerConfig();
+            config.version = "1.0.0";
+            config.lucee = null;
+            config.version = null;
 
-        assertEquals("7.1.2.195", LuceeServerConfig.getLuceeVersion(config));
+            assertEquals("8.0.0.310", LuceeServerConfig.getLuceeVersion(config));
+        } finally {
+            LatestLuceeVersion.clearForTests();
+        }
     }
 
     @Test

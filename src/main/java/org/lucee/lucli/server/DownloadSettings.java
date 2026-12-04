@@ -52,7 +52,6 @@ public final class DownloadSettings {
     public static final String DEFAULT_MAVEN_URL = "https://maven.lucee-services.com";
     public static final String DEFAULT_MAVEN_CENTRAL_URL = "https://repo1.maven.org/maven2";
     public static final String DEFAULT_TOMCAT_VERSION = "11.0.29";
-    public static final String DEFAULT_LUCEE_VERSION = "7.1.2.195";
 
     static final String PROP_MAVEN_URL = "lucli.lucee.mavenUrl";
     static final String ENV_MAVEN_URL = "LUCLI_LUCEE_MAVEN_URL";

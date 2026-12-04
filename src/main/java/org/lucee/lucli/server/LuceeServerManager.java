@@ -225,7 +225,6 @@ public class LuceeServerManager {
         }
     }
     
-    private static final String DEFAULT_VERSION = DownloadSettings.DEFAULT_LUCEE_VERSION;
     private static final String LUCEE_WARMUP_ENV_KEY = "LUCEE_ENABLE_WARMUP";
     private static final String LUCEE_WARMUP_ENV_VALUE = "true";
     private static final String LUCEE_WARMUP_JVM_ARG_PREFIX = "-Dlucee.enable.warmup=";
@@ -2300,13 +2299,13 @@ public class LuceeServerManager {
     /**
      * Ensure the Lucee engine JAR for the specified version and variant is available.
      *
-     * @param version the Lucee version (e.g. "6.2.4.24"); when null/blank, DEFAULT_VERSION is used
+     * @param version the Lucee version (e.g. "6.2.4.24"); when null/blank, the latest final release is used
      * @param variant one of "standard", "light", or "zero" (case-insensitive)
      * @return the path to the downloaded JAR inside the LuCLI jars directory
      */
     public Path ensureLuceeJar(String version, String variant) throws Exception {
         String effectiveVersion = (version == null || version.trim().isEmpty())
-                ? DEFAULT_VERSION
+                ? LatestLuceeVersion.resolve()
                 : version.trim();
 
         String effectiveVariant = (variant == null || variant.trim().isEmpty())

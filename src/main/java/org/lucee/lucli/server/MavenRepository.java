@@ -171,6 +171,39 @@ final class MavenRepository {
         return version != null && version.toUpperCase(Locale.ROOT).endsWith("-SNAPSHOT");
     }
 
+    /**
+     * A final release has no {@code -RC}, {@code -BETA}, {@code -ALPHA} or
+     * {@code -SNAPSHOT} qualifier.
+     */
+    static boolean isFinalRelease(String version) {
+        if (version == null || version.isBlank()) {
+            return false;
+        }
+        String v = version.toUpperCase(Locale.ROOT);
+        return !v.contains("-SNAPSHOT") && !v.contains("-RC")
+                && !v.contains("-BETA") && !v.contains("-ALPHA");
+    }
+
+    /**
+     * The newest final Lucee version that meets the LuCLI minimum, compared
+     * numerically (not as strings). {@code null} when the list has none.
+     */
+    static String latestFinal(List<String> versions) {
+        if (versions == null || versions.isEmpty()) {
+            return null;
+        }
+        for (String version : sortVersions(versions)) {
+            if (version == null || version.isBlank()) {
+                continue;
+            }
+            String trimmed = version.trim();
+            if (isFinalRelease(trimmed) && LuceeServerConfig.isLuceeVersionSupportedForLucli(trimmed)) {
+                return trimmed;
+            }
+        }
+        return null;
+    }
+
     static String groupPath(String groupId) {
         return groupId.replace('.', '/');
     }

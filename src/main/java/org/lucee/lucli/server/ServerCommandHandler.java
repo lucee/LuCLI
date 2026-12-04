@@ -2199,7 +2199,7 @@ public class ServerCommandHandler {
             result.append("  set --no-cache         Clear Lucee version cache\n\n");
             result.append("Examples:\n");
             result.append("  server config get version\n");
-            result.append("  server config set version=7.1.2.195\n");
+            result.append("  server config set version=6.2.2.91\n");
             result.append("  server config set jvm.maxMemory=512m\n");
             result.append("  server config set port=8080\n");
             return formatOutput(result.toString(), true);
@@ -2366,7 +2366,7 @@ public class ServerCommandHandler {
         if (args.length < 3) {
             return formatOutput("❌ config set: missing key=value\n" +
                 "💡 Usage: server config set <key=value> [<key=value>...]\n" +
-                "💡 Example: server config set version=7.1.2.195\n" +
+                "💡 Example: server config set version=6.2.2.91\n" +
                 "💡 Example: server config set port=8080 admin.enabled=false", true);
         }
         
@@ -2421,7 +2421,7 @@ public class ServerCommandHandler {
             for (String keyValue : keyValuePairs) {
                 if (!keyValue.contains("=")) {
                     return formatOutput("❌ Invalid format. Use key=value\n" +
-                        "💡 Example: server config set version=7.1.2.195", true);
+                        "💡 Example: server config set version=6.2.2.91", true);
                 }
                 
                 String[] parts = keyValue.split("=", 2);

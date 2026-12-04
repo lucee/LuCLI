@@ -81,7 +81,7 @@ final class LucliRuntimeAssembler {
      */
     Path ensureLuceeJar(String version, String variant) throws Exception {
         String effectiveVersion = (version == null || version.trim().isEmpty())
-                ? DownloadSettings.DEFAULT_LUCEE_VERSION
+                ? LatestLuceeVersion.resolve()
                 : version.trim();
         String effectiveVariant = (variant == null || variant.trim().isEmpty())
                 ? "standard"
