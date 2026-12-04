@@ -88,6 +88,27 @@ class McpCommandTest {
     }
 
     @Test
+    void falseHelpArgumentsDoNotHijackMcpToolCalls() throws Exception {
+        List<String> requests = new ArrayList<>();
+        requests.add("{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{}}");
+        String[] arguments = {"{\"help\":false}", "{\"h\":false}",
+            "{\"help\":\"false\"}", "{\"h\":0}", "{\"help\":false,\"h\":false}"};
+        for (int i = 0; i < arguments.length; i++) {
+            requests.add("{\"jsonrpc\":\"2.0\",\"id\":" + (i + 1)
+                + ",\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":" + arguments[i] + "}}");
+        }
+        List<JsonNode> responses = runMcpSession(requests);
+        for (int i = 1; i <= arguments.length; i++) {
+            final int id = i;
+            JsonNode response = responses.stream().filter(n -> n.path("id").asInt() == id)
+                .findFirst().orElseThrow();
+            JsonNode result = response.path("result");
+            assertFalse(result.path("isError").asBoolean(), response.toString());
+            assertTrue(result.path("content").get(0).path("text").asText().contains("hello from echo"), response.toString());
+        }
+    }
+
+    @Test
     void toolCallCapturesOutStreamIntoResponseBody() throws Exception {
         List<JsonNode> responses = runMcpSession(List.of(
             "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"1.0\"}}}",
@@ -221,6 +242,36 @@ class McpCommandTest {
         assertNotNull(echo, "expected echo tool. Got: " + names);
         assertEquals(0, echo.get("inputSchema").get("properties").size(),
                 "echo must fall back to the signature-derived schema");
+    }
+
+    @Test
+    void failedToolPreservesReportAndRestoresCaptureForNextCall() throws Exception {
+        List<JsonNode> responses = runMcpSession(List.of(
+            "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"failreport\",\"arguments\":{}}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"failreport\",\"arguments\":{\"printReport\":false}}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{}}}"
+        ));
+        JsonNode failed = responses.stream().filter(n -> n.path("id").asInt() == 1)
+                .findFirst().orElseThrow().path("result");
+        assertTrue(failed.path("isError").asBoolean(), failed.toString());
+        String text = failed.path("content").get(0).path("text").asText();
+        assertTrue(text.contains("report: three failures"), text);
+        assertTrue(text.contains("stderr: failure details"), text);
+        assertTrue(text.contains("unicode output: café"), text);
+        assertTrue(text.indexOf("fixture failure sentinel") > text.indexOf("unicode output: café"), text);
+
+        JsonNode quiet = responses.stream().filter(n -> n.path("id").asInt() == 2)
+                .findFirst().orElseThrow().path("result");
+        assertTrue(quiet.path("isError").asBoolean());
+        assertTrue(quiet.path("content").get(0).path("text").asText().contains("fixture failure sentinel"));
+        assertFalse(quiet.path("content").get(0).path("text").asText().contains("report: three failures"));
+
+        JsonNode success = responses.stream().filter(n -> n.path("id").asInt() == 3)
+                .findFirst().orElseThrow().path("result");
+        assertFalse(success.path("isError").asBoolean());
+        assertTrue(success.path("content").get(0).path("text").asText().contains("hello from echo"));
+        assertFalse(success.path("content").get(0).path("text").asText().contains("fixture failure sentinel"));
     }
 
     // Send the given JSON-RPC lines to `dev-lucli.sh mcp mcpfixture` as a

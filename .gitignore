@@ -2,6 +2,8 @@
 !.mvn/wrapper/maven-wrapper.jar
 .classpath
 .DS_Store
+__pycache__/
+*.pyc
 .idea/
 .mvn/
 .project

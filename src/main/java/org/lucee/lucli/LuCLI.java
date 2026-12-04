@@ -100,7 +100,7 @@ import picocli.CommandLine.Spec;
         "  lucli script.cfs arg1 arg2      # Execute CFML script with arguments",
         "  lucli myscript.lucli            # Execute a LuCLI command script",
         "  lucli cfml 'now()'              # Execute CFML expression",
-        "  lucli server start --version 6.2.2.91  # Start server with specific Lucee version",
+        "  lucli server start --version 6.2.2.91  # Start server with a pinned Lucee version",
         "  lucli modules list              # List available modules",
         "  lucli system                    # Show system command help",
         "  lucli system inspect --lucee    # Print Lucee CFConfig as formatted JSON",
@@ -591,6 +591,8 @@ public class LuCLI implements Callable<Integer> {
         // `help` verb) is present, rewrite to "modules run <module> ... --help" so
         // picocli routes to ModulesRunCommandImpl (which delegates to the module's
         // showHelp()) instead of showing root-level help.
+        CommandLine cmd = new CommandLine(new LuCLI());
+        args = forwardModuleTimeout(args, cmd.getCommandSpec());
         args = preprocessQuestionMarkHelpAlias(args);
         args = preprocessModuleHelp(args);
         // Pre-process: rewrite `<module> [subs...] --version=<value>` to
@@ -599,8 +601,6 @@ public class LuCLI implements Callable<Integer> {
         // `--version=<tag>` a module wants (e.g. `wheels deploy --version=v1`).
         args = preprocessModuleVersion(args);
 
-        // Create Picocli CommandLine with our main command
-        CommandLine cmd = new CommandLine(new LuCLI());
         cmd.setExpandAtFiles(false);
         
         // Configure output streams
@@ -661,6 +661,61 @@ public class LuCLI implements Callable<Integer> {
     }
 
     /**
+     * Root options precede the module name. A timeout after that boundary is
+     * module data: use its named-argument form so picocli cannot consume it.
+     * Consult the root option arities rather than mistaking an option's value
+     * (for example --env <name>) for the module name.
+     */
+    private static String[] forwardModuleTimeout(String[] args, CommandSpec root) {
+        int moduleIndex = 0;
+        while (moduleIndex < args.length && args[moduleIndex].startsWith("-")) {
+            String token = args[moduleIndex];
+            int equals = token.indexOf('=');
+            String name = equals < 0 ? token : token.substring(0, equals);
+            CommandLine.Model.OptionSpec option = root.findOption(name);
+            if (option != null) {
+                moduleIndex += 1 + (equals < 0 ? option.arity().min() : 0);
+            } else if (!token.startsWith("--") && token.length() > 2) {
+                // Picocli accepts -vd and value-taking forms such as -veprod
+                // or -ve prod. After a value-taking option, the rest of the
+                // token is its value, not more short option names.
+                int consumed = 1;
+                for (int c = 1; c < token.length(); c++) {
+                    CommandLine.Model.OptionSpec shortOption = root.findOption("-" + token.charAt(c));
+                    if (shortOption == null) return args;
+                    if (shortOption.arity().min() > 0) {
+                        if (c == token.length() - 1) consumed += shortOption.arity().min();
+                        break;
+                    }
+                }
+                moduleIndex += consumed;
+            } else {
+                return args; // Let picocli diagnose unknown options.
+            }
+        }
+        if (moduleIndex >= args.length || root.subcommands().containsKey(args[moduleIndex])
+                || !ModuleCommand.moduleExists(args[moduleIndex])) return args;
+
+        List<String> forwarded = new ArrayList<>();
+        for (int i = 0; i <= moduleIndex; i++) forwarded.add(args[i]);
+        for (int i = moduleIndex + 1; i < args.length; i++) {
+            String token = args[i];
+            if ("--".equals(token)) {
+                forwarded.addAll(Arrays.asList(args).subList(i, args.length));
+                break;
+            } else if (token.startsWith("--timeout=")) {
+                forwarded.add(token.substring(2));
+            } else if ("--timeout".equals(token) && i + 1 < args.length
+                    && !args[i + 1].startsWith("--")) {
+                forwarded.add("timeout=" + args[++i]);
+            } else {
+                forwarded.add(token);
+            }
+        }
+        return forwarded.toArray(new String[0]);
+    }
+
+    /**
      * If the CLI args look like {@code <module-name> [subcommand...] --help},
      * rewrite them to {@code modules run <module-name> [subcommand...] --help}
      * so picocli routes to ModulesRunCommandImpl instead of showing root help.
@@ -695,7 +750,8 @@ public class LuCLI implements Callable<Integer> {
         // (b) --help / -h anywhere after the module name.
         boolean hasHelp = false;
         for (int i = 1; i < args.length; i++) {
-            if ("--help".equals(args[i]) || "-h".equals(args[i])) {
+            if ("--help".equals(args[i]) || "-h".equals(args[i])
+                    || args[i].startsWith("--help=") || args[i].startsWith("-h=")) {
                 hasHelp = true;
                 break;
             }
@@ -707,7 +763,11 @@ public class LuCLI implements Callable<Integer> {
         rewritten.add("modules");
         rewritten.add("run");
         for (String arg : args) {
-            rewritten.add(arg);
+            // Leave value-bearing help controls to module dispatch, whose
+            // boolean syntax also accepts false/0 from MCP and CLI callers.
+            if (arg.startsWith("--help=")) rewritten.add(arg.substring(2));
+            else if (arg.startsWith("-h=")) rewritten.add(arg.substring(1));
+            else rewritten.add(arg);
         }
         return rewritten.toArray(new String[0]);
     }
