@@ -114,6 +114,17 @@ Behaviour:
 - When `dependencySettings.useLockFile` is `true`, writes a normalized record for each dependency into `lucee-lock.json` (including version, source, install path, and, for extensions, their Lucee ID).
 - Prints the `LUCEE_EXTENSIONS` value that will be set when the server starts. When lock files are enabled, this comes from `lucee-lock.json`; otherwise LuCLI derives extension activation data directly from `lucee.json`.
 
+### Listing dependencies as LuCLI understands them
+
+`lucli deps list` shows each dependency the way LuCLI will use it. Shorthand entries are expanded, and defaults and inferred values are filled in: `type`, `source`, `version`/`ref`, `url`, `installPath`, `mapping`, and source-specific fields such as Maven coordinates or the resolved extension id.
+
+```bash
+lucli deps list                 # dependencies and devDependencies
+lucli deps list --env prod      # with the prod environment overrides applied
+lucli deps list --production    # without devDependencies
+lucli deps list --json          # machine-readable
+```
+
 ### Dependency `mapping` → Lucee mapping behavior
 
 When a dependency declares a `mapping` in `lucee.json`, LuCLI materializes that as a Lucee mapping in the effective `.CFConfig.json` used at server startup.
