@@ -656,7 +656,7 @@ public class ServerCommand implements Callable<Integer> {
      */
     @Command(
         name = "restart", 
-        description = "Show status of server instances"
+        description = "Restart a Lucee server instance"
     )
     static class RestartCommand implements Callable<Integer> {
 
@@ -927,7 +927,7 @@ public class ServerCommand implements Callable<Integer> {
         private boolean follow = false;
 
         @Option(names = {"-t", "--type"}, 
-                description = "Log type (server, access, error)")
+                description = "Log type: tomcat, server or web (default: tomcat)")
         private String type;
 
         @Override
