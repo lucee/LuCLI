@@ -1886,7 +1886,7 @@ public class ServerCommandHandler {
                 serverNameDisplay += " [" + server.getEnvironment() + "]";
             }
             
-            String webroot = server.getProjectDir() != null ? server.getProjectDir().toString() : "<unknown>";
+            String webroot = server.getProjectDir() != null ? org.lucee.lucli.paths.PathDisplay.withTilde(server.getProjectDir()) : "<unknown>";
             if (isTerminalMode) {
                 // Condensed format
                 result.append(String.format("%-20s %-10s %-8s %-10s %s\n", 
@@ -1900,7 +1900,8 @@ public class ServerCommandHandler {
                 }
                 
                 result.append(String.format("%-20s %-10s %-8s %-10s %-40s %s\n", 
-                    serverNameDisplay, status, pid, port, webroot, server.getServerDir()));
+                    serverNameDisplay, status, pid, port, webroot,
+                    server.getServerDir() != null ? org.lucee.lucli.paths.PathDisplay.withTilde(server.getServerDir()) : "-"));
             }
         }
         
