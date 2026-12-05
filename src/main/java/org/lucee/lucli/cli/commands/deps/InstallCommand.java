@@ -81,7 +81,9 @@ public class InstallCommand implements Callable<Integer> {
             exitCode = installDependenciesForProject(rootProjectDir, environment, production, force, dryRun, includeNestedDeps, 0, visited);
         } catch (Exception e) {
             StringOutput.Quick.error("❌ Error: " + e.getMessage());
-            e.printStackTrace();
+            if (LuCLI.verbose || LuCLI.debug) {
+                e.printStackTrace();
+            }
             exitCode = 1;
         }
 
@@ -100,7 +102,7 @@ public class InstallCommand implements Callable<Integer> {
     }
 
     private LuceeServerConfig.ServerConfig loadDepsLifecycleConfig(Path projectDir, String environment) throws Exception {
-if (!Files.exists(projectDir.resolve("lucee.json"))) {
+        if (!Files.exists(projectDir.resolve("lucee.json"))) {
             throw new java.io.IOException("lucee.json not found in " + projectDir);
         }
         LuceeServerConfig.ServerConfig config = LuceeServerConfig.loadConfig(projectDir);
