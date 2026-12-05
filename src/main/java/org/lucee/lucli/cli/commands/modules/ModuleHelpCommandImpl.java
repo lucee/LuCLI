@@ -1,14 +1,18 @@
 package org.lucee.lucli.cli.commands.modules;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
-import org.lucee.lucli.StringOutput;
+import org.lucee.lucli.LuceeScriptEngine;
+import org.lucee.lucli.modules.ModuleCommand;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 
 /**
- * Direct implementation of modules run command - executes a module with arguments
+ * Shows a module's help, the same output as {@code lucli <module> --help}
+ * (or {@code lucli <module> <command> --help} with {@code --command}).
  */
 @Command(
     name = "help",
@@ -32,7 +36,21 @@ public class ModuleHelpCommandImpl  implements Callable<Integer>{
 
     @Override
     public Integer call() throws Exception {
-        StringOutput.msg("Showing help for" + moduleName + " and command " + commandName);
+        String name = moduleName == null ? "" : moduleName.trim();
+        if (name.isEmpty()) {
+            System.err.println("Module name is required.");
+            return 1;
+        }
+        Path moduleFile = ModuleCommand.getModulesDirectory().resolve(name).resolve("Module.cfc");
+        if (!Files.isRegularFile(moduleFile)) {
+            System.err.println("Module '" + name + "' not found.");
+            return 1;
+        }
+
+        String[] args = (commandName != null && !commandName.trim().isEmpty())
+            ? new String[]{"showHelp", commandName.trim()}
+            : new String[]{"showHelp"};
+        LuceeScriptEngine.getInstance().executeModule(name, args);
         return 0;
     }
 }
