@@ -1803,70 +1803,71 @@ public class LuceeServerManager {
     public void checkAndReportPortConflicts(LuceeServerConfig.ServerConfig config, LuceeServerConfig.PortConflictResult portResult)
                 throws IOException {
             if (portResult.hasConflicts) {
-                // Check for specific server conflicts and provide helpful messages
-                String httpPortServer = getServerUsingPort(config.port);
-                String shutdownPortServer = getServerUsingPort(LuceeServerConfig.getShutdownPort(config.port));
-                String jmxPortServer = null;
-                if (config.monitoring != null && config.monitoring.jmx != null) {
-                    jmxPortServer = getServerUsingPort(config.monitoring.jmx.port);
-                }
-
-                StringBuilder errorMessage = new StringBuilder("Cannot start server - port conflicts detected:\n\n");
-
-                if (!LuceeServerConfig.isPortAvailable(config.port)) {
-                    if (httpPortServer != null) {
-                        errorMessage.append("• HTTP port ").append(config.port)
-                                .append(" is being used by Lucee server '").append(httpPortServer).append("'\n")
-                                .append("  Use: lucli server stop ").append(httpPortServer).append(" (to stop the server)\n")
-                                .append("  Or change the port in your lucee.json file\n\n");
-                    } else {
-                        errorMessage.append("• HTTP port ").append(config.port)
-                                .append(" is already in use by another process\n")
-                                .append("  Use: lsof -i :").append(config.port).append(" (to see what's using the port)\n")
-                                .append("  Or change the port in your lucee.json file\n\n");
-                    }
-                }
-
-                int shutdownPort = LuceeServerConfig.getShutdownPort(config.port);
-                if (!LuceeServerConfig.isPortAvailable(shutdownPort)) {
-                    if (shutdownPortServer != null) {
-                        errorMessage.append("• Shutdown port ").append(shutdownPort)
-                                .append(" (HTTP port + 1000) is being used by Lucee server '").append(shutdownPortServer).append("'\n")
-                                .append("  Use: lucli server stop ").append(shutdownPortServer).append(" (to stop the server)\n")
-                                .append("  Or change the HTTP port in your lucee.json file\n\n");
-                    } else {
-                        errorMessage.append("• Shutdown port ").append(shutdownPort)
-                                .append(" (HTTP port + 1000) is already in use by another process\n")
-                                .append("  Use: lsof -i :").append(shutdownPort).append(" (to see what's using the port)\n")
-                                .append("  Or change the HTTP port in your lucee.json file\n\n");
-                    }
-                }
-
-                if (config.monitoring != null && config.monitoring.jmx != null && config.monitoring.enabled && !LuceeServerConfig.isPortAvailable(config.monitoring.jmx.port)) {
-                    if (jmxPortServer != null) {
-                        errorMessage.append("• JMX port ").append(config.monitoring.jmx.port)
-                                .append(" is being used by Lucee server '").append(jmxPortServer).append("'\n")
-                                .append("  Use: lucli server stop ").append(jmxPortServer).append(" (to stop the server)\n")
-                                .append("  Or change the JMX port in your lucee.json file\n\n");
-                    } else {
-                        errorMessage.append("• JMX port ").append(config.monitoring.jmx.port)
-                                .append(" is already in use by another process\n")
-                                .append("  Use: lsof -i :").append(config.monitoring.jmx.port).append(" (to see what's using the port)\n")
-                                .append("  Or change the JMX port in your lucee.json file\n\n");
-                    }
-                }
-
-                if (LuceeServerConfig.isHttpsEnabled(config) && !LuceeServerConfig.isPortAvailable(LuceeServerConfig.getEffectiveHttpsPort(config))) {
-                    int httpsPort = LuceeServerConfig.getEffectiveHttpsPort(config);
-                    errorMessage.append("• HTTPS port ").append(httpsPort)
-                            .append(" is already in use by another process\n")
-                            .append("  Use: lsof -i :").append(httpsPort).append(" (to see what's using the port)\n")
-                            .append("  Or change https.port in your lucee.json file (or disable https)\n\n");
-                }
-
-                throw new IllegalStateException(errorMessage.toString().trim());
+                throw new IllegalStateException(buildPortConflictReport(config, portResult));
             }
         }
+
+    /**
+     * Builds the "port conflicts detected" error. Ports that are still taken get a
+     * bullet with a hint; if none is (the conflict was momentary, or it is a
+     * conflict inside the configuration such as HTTP port == JMX port), the
+     * details found by {@link LuceeServerConfig#resolvePortConflicts} are used so
+     * the error never lists no port.
+     */
+    String buildPortConflictReport(LuceeServerConfig.ServerConfig config, LuceeServerConfig.PortConflictResult portResult) throws IOException {
+        StringBuilder details = new StringBuilder();
+
+        appendPortConflict(details, "HTTP port", config.port, "", "Or change the port in your lucee.json file");
+
+        int shutdownPort = LuceeServerConfig.getEffectiveShutdownPort(config);
+        boolean derivedShutdownPort = config.shutdownPort == null;
+        appendPortConflict(details, "Shutdown port", shutdownPort,
+                derivedShutdownPort ? " (HTTP port + 1000)" : "",
+                derivedShutdownPort ? "Or change the HTTP port in your lucee.json file"
+                                    : "Or change shutdownPort in your lucee.json file");
+
+        if (config.monitoring != null && config.monitoring.jmx != null && config.monitoring.enabled) {
+            appendPortConflict(details, "JMX port", config.monitoring.jmx.port, "", "Or change the JMX port in your lucee.json file");
+        }
+
+        if (LuceeServerConfig.isHttpsEnabled(config)) {
+            appendPortConflict(details, "HTTPS port", LuceeServerConfig.getEffectiveHttpsPort(config), "",
+                    "Or change https.port in your lucee.json file (or disable https)");
+        }
+
+        if (details.length() == 0 && portResult.message != null) {
+            String message = portResult.message.trim();
+            int newline = message.indexOf('\n');
+            // Drop resolvePortConflicts' own header line; keep the details.
+            details.append(newline >= 0 ? message.substring(newline + 1).trim() : message);
+        }
+
+        return ("Cannot start server - port conflicts detected:\n\n" + details).trim();
+    }
+
+    private void appendPortConflict(StringBuilder out, String label, int port, String suffix, String changeHint) throws IOException {
+        if (LuceeServerConfig.isPortAvailable(port)) {
+            return;
+        }
+        String server = getServerUsingPort(port);
+        out.append("• ").append(label).append(' ').append(port).append(suffix);
+        if (server != null) {
+            out.append(" is being used by Lucee server '").append(server).append("'\n")
+               .append("  Use: lucli server stop ").append(server).append(" (to stop the server)\n");
+        } else {
+            out.append(" is already in use by another process\n")
+               .append("  Use: lsof -i :").append(port).append(" (to see what's using the port)\n");
+            if (port >= EPHEMERAL_PORT_RANGE_START) {
+                out.append("  Note: this port is in the OS ephemeral range, where outbound connections\n")
+                   .append("  can hold it for a while; a port below ").append(EPHEMERAL_PORT_RANGE_START)
+                   .append(" avoids that\n");
+            }
+        }
+        out.append("  ").append(changeHint).append("\n\n");
+    }
+
+    /** Lowest port of the default ephemeral range on Linux (macOS and Windows start at 49152). */
+    private static final int EPHEMERAL_PORT_RANGE_START = 32768;
 
      private void displayPortDetails(LuceeServerConfig.ServerConfig config, boolean foreground) {
             StringBuilder portInfo = new StringBuilder();
