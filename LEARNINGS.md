@@ -86,7 +86,7 @@ Append new entries at the bottom under the appropriate date/session.
 
 ## 2026-05-08
 
-- For `lucli --version`, the most user-friendly Java runtime line comes from the first line of `java -version` output (normalized to remove quotes and the literal `version` token), with fallback to `java.runtime.name` + `java.runtime.version` when process execution is unavailable.
+- `lucli --version` prints `LuCLI <version>`, `Lucee <version>` and `Java <java.version>`, one per line. The Java line reads the `java.version` system property; spawning `java -version` was dropped to avoid an extra process at startup.
 - `tests/test-bats.sh` only rebuilds `target/lucli.jar` / `target/lucli` when artifacts are missing or unrunnable; after source changes, rebuild artifacts manually before running BATS to avoid stale-binary false negatives.
 
 ## 2026-05-18

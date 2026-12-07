@@ -30,7 +30,7 @@ teardown() {
     run_lucli --version
     assert_success
     assert_output_contains "LuCLI"
-    assert_output_contains "Java Version:"
+    assert_output_contains "Java "
 }
 
 @test "lucee version output includes Lucee" {
@@ -64,7 +64,7 @@ teardown() {
 @test "version format is semantic" {
     run_lucli --version
     assert_success
-    assert_output_matches 'LuCLI Version: [0-9]+\.[0-9]+\.[0-9]+'
+    assert_output_matches 'LuCLI [0-9]+\.[0-9]+\.[0-9]+'
 }
 
 @test "trailing question mark shows server command help" {

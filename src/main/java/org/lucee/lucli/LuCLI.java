@@ -1263,50 +1263,89 @@ public class LuCLI implements Callable<Integer> {
     }
 
     /**
-     * Get formatted version information
-     * @param includeLucee Whether to include Lucee version
-     * @return Formatted version string with labels
-     * 
-     * Examples:
-     *   getVersionInfo(false) -> "LuCLI 0.1.207-SNAPSHOT"
-     *   getVersionInfo(true)  -> "LuCLI 0.1.207-SNAPSHOT\nLucee Version: 6.2.2.91\nJava Version: openjdk 21.0.5 2024-10-15 LTS"
+     * Get formatted version information: one fact per line, {@code <name> <version>}.
+     *
+     * <pre>
+     * LuCLI 0.7.0.21
+     * Lucee 7.0.4.34
+     * Java 21.0.13.1
+     * </pre>
+     *
+     * When running under a wrapper (an aliased binary such as {@code wheels}, a
+     * branded profile, or a profile with a product version) the wrapper comes first
+     * with its own name and version, followed by the LuCLI line:
+     *
+     * <pre>
+     * Wheels 4.0.0
+     * LuCLI 0.7.0.21
+     * Lucee 7.0.4.34
+     * Java 21.0.13.1
+     * </pre>
+     *
+     * @param includeLucee Whether to include the Lucee version
      */
     public static String getVersionInfo(boolean includeLucee) {
         StringBuilder info = new StringBuilder();
 
-        // Version information header first so tools/tests that only see the
-        // first few lines can still parse the version without needing to
-        // strip the ASCII art banner.
-        String ver = activeProfile.productVersionOverride();
-        if (ver == null || ver.trim().isEmpty()) {
-            ver = getVersion();
-        } else {
-            ver = ver.trim();
+        String wrapper = getWrapperVersionLine();
+        if (wrapper != null) {
+            info.append(wrapper).append("\n");
         }
-        info.append(activeProfile.displayName()).append(" Version: ").append(ver).append("\n");
+        info.append("LuCLI ").append(getVersion()).append("\n");
 
-        // ASCII art banner — provided by the active profile
-        info.append("\n");
-        info.append(activeProfile.bannerText());
-        info.append("\n");
-        
         if (includeLucee) {
             try {
-                String luceeVersion = LuceeScriptEngine.getInstance().getVersion();
-                info.append("Lucee Version: ").append(luceeVersion).append("\n");
+                info.append("Lucee ").append(LuceeScriptEngine.getInstance().getVersion()).append("\n");
             } catch (Exception e) {
-                info.append("Lucee Version: Error - ").append(e.getMessage()).append("\n");
+                info.append("Lucee unknown\n");
             }
         }
 
-        info.append("Java Version: ").append(getJavaVersionInfo()).append("\n");
-        
-        // Copyright and repository information
-        info.append("\n");
-        info.append("Copyright (c) Mark Drew https://github.com/cybersonic\n");
-        info.append("Repository: https://github.com/cybersonic/lucli\n");
-        
+        info.append("Java ").append(System.getProperty("java.version", "unknown")).append("\n");
         return info.toString();
+    }
+
+    /**
+     * The "{@code <name> <version>}" line for the wrapper this binary is running as, or
+     * {@code null} when running as plain {@code lucli} or when the wrapper's own version
+     * is not known (the LuCLI version is never shown under a wrapper's name).
+     *
+     * The version comes from the profile's product version (branded builds) or, for an
+     * aliased binary, from the version in the module's {@code module.json}.
+     */
+    static String getWrapperVersionLine() {
+        String binary = CliProfile.normalizeBinaryName(System.getProperty("lucli.binary.name", "lucli"));
+        boolean aliased = binary != null && !binary.isEmpty() && !"lucli".equalsIgnoreCase(binary);
+        boolean brandedProfile = !"lucli".equals(activeProfile.name());
+        if (!aliased && !brandedProfile) {
+            return null;
+        }
+
+        String label = brandedProfile ? activeProfile.displayName() : binary;
+
+        String version = activeProfile.productVersionOverride();
+        if ((version == null || version.trim().isEmpty()) && aliased) {
+            version = moduleVersion(binary);
+        }
+        if (version == null || version.trim().isEmpty()) {
+            return null;
+        }
+        return label + " " + version.trim();
+    }
+
+    /** Version declared in the module.json of the module with the given name, or null. */
+    private static String moduleVersion(String moduleName) {
+        try {
+            Path moduleDir = org.lucee.lucli.paths.LucliPaths.resolve().modulesDir().resolve(moduleName);
+            if (!Files.isRegularFile(moduleDir.resolve("module.json"))) {
+                return null;
+            }
+            org.lucee.lucli.modules.ModuleConfig config = org.lucee.lucli.modules.ModuleConfig.load(moduleDir);
+            String version = config.getVersion();
+            return (config.isValid() && version != null && !"0.0.0".equals(version)) ? version : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
@@ -1318,6 +1357,11 @@ public class LuCLI implements Callable<Integer> {
         StringBuilder info = new StringBuilder(getVersionInfo(includeLucee));
         info.append("\n");
         info.append(getBuildInfo()).append("\n");
+        info.append("\n");
+        info.append(activeProfile.bannerText());
+        info.append("\n");
+        info.append("Copyright (c) Mark Drew https://github.com/cybersonic\n");
+        info.append("Repository: https://github.com/cybersonic/lucli\n");
         return info.toString();
     }
 
@@ -1419,54 +1463,6 @@ public class LuCLI implements Callable<Integer> {
         return fallback.trim();
     }
 
-    private static String getJavaVersionInfo() {
-        try {
-            String javaExecutable = System.getProperty("os.name", "").toLowerCase().contains("win")
-                ? Paths.get(System.getProperty("java.home"), "bin", "java.exe").toString()
-                : Paths.get(System.getProperty("java.home"), "bin", "java").toString();
-
-            Process process = new ProcessBuilder(javaExecutable, "-version")
-                .redirectErrorStream(true)
-                .start();
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            process.waitFor();
-            if (output != null && !output.trim().isEmpty()) {
-                String[] lines = output.split("\\R");
-                for (String line : lines) {
-                    if (line == null || line.trim().isEmpty()) {
-                        continue;
-                    }
-                    return normalizeJavaVersionLine(line);
-                }
-            }
-        } catch (Exception e) {
-            // Fall back to runtime properties
-        }
-
-        String runtimeName = System.getProperty("java.runtime.name");
-        if (runtimeName == null || runtimeName.trim().isEmpty()) {
-            runtimeName = "java";
-        }
-        String runtimeVersion = System.getProperty("java.runtime.version");
-        if (runtimeVersion == null || runtimeVersion.trim().isEmpty()) {
-            runtimeVersion = System.getProperty("java.version");
-        }
-        if (runtimeVersion == null || runtimeVersion.trim().isEmpty()) {
-            return runtimeName;
-        }
-        return runtimeName + " " + runtimeVersion;
-    }
-
-    private static String normalizeJavaVersionLine(String line) {
-        String normalized = line == null ? "" : line.trim();
-        if (normalized.isEmpty()) {
-            return normalized;
-        }
-        normalized = normalized.replaceAll("\"", "");
-        normalized = normalized.replaceFirst("(?i)\\bversion\\b\\s+", "");
-        return normalized.trim();
-    }
-    
     /**
      * Execute a .lucli script file line by line.
      *

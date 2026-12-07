@@ -13,23 +13,16 @@ First, confirm that LuCLI is available on your PATH:
 lucli --version
 ```
 
-You should see the LuCLI version and the bundled Lucee version.
+You should see the LuCLI version, the bundled Lucee version and the Java version.
 
 ```
 lucli --version
-LuCLI Version: 0.1.276-SNAPSHOT
-
- _           ____ _     ___ 
-| |   _   _ / ___| |   |_ _|
-| |  | | | | |   | |    | | 
-| |__| |_| | |___| |___ | | 
-|_____\__,_|\____|_____|___|
-
-Lucee Version: 7.0.2.51-SNAPSHOT
-
-Copyright (c) Mark Drew https://github.com/cybersonic
-Repository: https://github.com/cybersonic/lucli
+LuCLI 0.7.0.21
+Lucee 7.0.4.34
+Java 21.0.13.1
 ```
+
+One fact per line (`<name> <version>`), so scripts can read it with `grep` or `awk`. `lucli --version-short` prints only the LuCLI version, and `lucli --version-long` adds the build details.
 
 ## Start a server in a new project folder
 
