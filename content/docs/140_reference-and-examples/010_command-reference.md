@@ -150,7 +150,7 @@ lucli server [OPTIONS] [COMMAND]
 - **`start`** - Start a Lucee server instance
 - **`run`** - Run a Lucee server in foreground (Ctrl+C to stop)
 - **`stop`** - Stop a Lucee server instance
-- **`restart`** - Show status of server instances
+- **`restart`** - Restart a Lucee server instance
 - **`status`** - Show status of server instances
 - **`list`** - List all server instances
 - **`prune`** - Remove stopped server instances
@@ -285,7 +285,7 @@ lucli stop [OPTIONS]
 
 #### `lucli restart`
 
-Show status of server instances
+Restart a Lucee server instance
 
 **Usage:**
 ```bash
@@ -403,7 +403,7 @@ lucli log [OPTIONS]
 |--------|-------------|
 | `-n, --name` | Name of server instance |
 | `-f, --follow` | Follow log output (tail -f) |
-| `-t, --type` | Log type (server, access, error) |
+| `-t, --type` | Log type: tomcat, server or web (default: tomcat) |
 
 ---
 
