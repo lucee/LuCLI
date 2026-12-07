@@ -45,6 +45,8 @@ public class ModuleConfig {
     private final List<Dependency> dependencies;
     private final List<PermissionRequirement> envPermissions;
     private final List<PermissionRequirement> secretPermissions;
+    private final String requiresLucli;
+    private final String requiresLucee;
     private final boolean valid;
     private final String status;
 
@@ -93,6 +95,7 @@ public class ModuleConfig {
                          List<String> tags, List<Dependency> dependencies,
                          List<PermissionRequirement> envPermissions,
                          List<PermissionRequirement> secretPermissions,
+                         String requiresLucli, String requiresLucee,
                          boolean valid, String status) {
         this.moduleDir = moduleDir;
         this.name = name;
@@ -106,6 +109,8 @@ public class ModuleConfig {
         this.dependencies = Collections.unmodifiableList(dependencies);
         this.envPermissions = Collections.unmodifiableList(envPermissions);
         this.secretPermissions = Collections.unmodifiableList(secretPermissions);
+        this.requiresLucli = requiresLucli;
+        this.requiresLucee = requiresLucee;
         this.valid = valid;
         this.status = status;
     }
@@ -128,6 +133,8 @@ public class ModuleConfig {
         List<Dependency> dependencies = new ArrayList<>();
         List<PermissionRequirement> envPermissions = new ArrayList<>();
         List<PermissionRequirement> secretPermissions = new ArrayList<>();
+        String requiresLucli = null;
+        String requiresLucee = null;
         boolean valid = false;
 
         Path moduleJsonPath = moduleDir.resolve("module.json");
@@ -166,6 +173,13 @@ public class ModuleConfig {
                 }
 
                 parsePermissions(root, envPermissions, secretPermissions);
+
+                // Minimum versions: "requires": { "lucli": "0.7.0", "lucee": ">=7.0.0" }
+                JsonNode requiresNode = root.get("requires");
+                if (requiresNode != null && requiresNode.isObject()) {
+                    requiresLucli = scalarOrNull(requiresNode.get("lucli"));
+                    requiresLucee = scalarOrNull(requiresNode.get("lucee"));
+                }
                 valid = true;
 
             } catch (IOException e) {
@@ -178,7 +192,7 @@ public class ModuleConfig {
 
         return new ModuleConfig(moduleDir, name, version, description, author, license,
                                 main, repository, tags, dependencies, envPermissions,
-                                secretPermissions, valid, status);
+                                secretPermissions, requiresLucli, requiresLucee, valid, status);
     }
 
     /**
@@ -198,6 +212,8 @@ public class ModuleConfig {
             new ArrayList<>(),
             new ArrayList<>(),
             new ArrayList<>(),
+            null,
+            null,
             false,
             "AVAILABLE"
         );
@@ -265,6 +281,15 @@ public class ModuleConfig {
         }
     }
 
+    /** Text of a JSON scalar (so an unquoted number is not silently ignored), or null. */
+    private static String scalarOrNull(JsonNode node) {
+        if (node == null || !node.isValueNode() || node.isNull()) {
+            return null;
+        }
+        String text = node.asText().trim();
+        return text.isEmpty() ? null : text;
+    }
+
     private static String getStringOrDefault(JsonNode root, String field, String defaultValue) {
         JsonNode node = root.get(field);
         if (node != null && node.isTextual() && !node.asText().trim().isEmpty()) {
@@ -298,6 +323,10 @@ public class ModuleConfig {
     public List<Dependency> getDependencies() { return dependencies; }
     public List<PermissionRequirement> getEnvPermissions() { return envPermissions; }
     public List<PermissionRequirement> getSecretPermissions() { return secretPermissions; }
+    /** Minimum LuCLI version declared in {@code requires.lucli}, or null. */
+    public String getRequiresLucli() { return requiresLucli; }
+    /** Minimum Lucee version declared in {@code requires.lucee}, or null. */
+    public String getRequiresLucee() { return requiresLucee; }
     public boolean isValid() { return valid; }
     public String getStatus() { return status; }
 
