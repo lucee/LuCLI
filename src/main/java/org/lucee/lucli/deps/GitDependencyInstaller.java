@@ -49,6 +49,9 @@ public class GitDependencyInstaller implements DependencyInstaller {
     
     @Override
     public LockedDependency install(DependencyConfig dep) throws Exception {
+        GitUrlValidator.validateUrl(dep.getName(), dep.getUrl());
+        GitUrlValidator.validateRef(dep.getName(), dep.getRef());
+
         StringOutput.Quick.info("  Installing " + dep.getName() + " from git...");
         
         boolean useCache = settings.usePersistentGitCache();
@@ -192,7 +195,7 @@ public class GitDependencyInstaller implements DependencyInstaller {
      */
     private void cloneRepository(String url, Path targetDir) throws Exception {
         // Clone with single branch only (faster)
-        ProcessBuilder pb = new ProcessBuilder("git", "clone", "--single-branch", url, targetDir.toString());
+        ProcessBuilder pb = new ProcessBuilder("git", "clone", "--single-branch", "--", url, targetDir.toString());
         pb.redirectErrorStream(true);
         
         Process process = pb.start();
