@@ -117,7 +117,7 @@ class DaemonTokenTest {
         DaemonCommand daemon = daemonWithToken("s3cr3t-token");
 
         DaemonCommand.DaemonResponse r = roundTrip(daemon,
-                "{\"id\":\"c\",\"token\":\"s3cr3t-token\",\"argv\":[\"--version\"]}");
+                "{\"id\":\"c\",\"token\":\"s3cr3t-token\",\"argv\":[\"modules\",\"list\"]}");
         assertEquals("c", r.id);
         assertEquals(0, r.exitCode, r.output);
     }
