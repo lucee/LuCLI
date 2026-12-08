@@ -910,10 +910,10 @@ lucli daemon [--port <port>] [--lsp] [--module <name>]
 
 **JSON mode protocol:**
 
-In the default JSON mode, the daemon listens on `127.0.0.1:<port>` and expects a single JSON line per TCP connection, for example:
+In the default JSON mode, the daemon listens on `127.0.0.1:<port>` and expects a single JSON line per TCP connection. Each request carries the token the daemon writes to `~/.lucli/daemon/daemon-<port>.token` on start (owner-only file; `--client` reads it automatically), for example:
 
 ```json
-{"id":"1","argv":["modules","list"]}
+{"id":"1","token":"<token>","argv":["modules","list"]}
 ```
 
 Each request runs the same Picocli command pipeline as the normal CLI and returns a JSON response containing the original `id` (if provided), the exit code, and the combined stdout/stderr:

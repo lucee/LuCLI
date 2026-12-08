@@ -537,10 +537,10 @@ lucli daemon
 lucli daemon --port 11000
 ```
 
-Each client connection sends a single JSON line with the argv to execute:
+Each client connection sends a single JSON line with the argv to execute and the token from `~/.lucli/daemon/daemon-<port>.token` (written on start, readable only by your user):
 
 ```json
-{"id":"1","argv":["server","list"]}
+{"id":"1","token":"<token>","argv":["server","list"]}
 ```
 
 The daemon executes the command through the normal Picocli pipeline and replies with JSON containing the exit code and combined stdout/stderr:
