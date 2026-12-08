@@ -1267,7 +1267,7 @@ public class LuCLI implements Callable<Integer> {
      *
      * <pre>
      * LuCLI 0.7.0.21
-     * Lucee 7.0.4.34
+     * Lucee 7.1.2.195
      * Java 21.0.13.1
      * </pre>
      *
@@ -1278,7 +1278,7 @@ public class LuCLI implements Callable<Integer> {
      * <pre>
      * Wheels 4.0.0
      * LuCLI 0.7.0.21
-     * Lucee 7.0.4.34
+     * Lucee 7.1.2.195
      * Java 21.0.13.1
      * </pre>
      *
