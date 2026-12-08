@@ -29,6 +29,10 @@ If the checksum does not match, LuCLI stops with a clear error, deletes the part
 | `strict` | Always verify. If no checksum can be found, fail before downloading. |
 | `off` | Do not look up or verify checksums. |
 
+### Extension downloads
+
+Extension dependencies with a `url` (`.lex` files) follow the same rules: LuCLI looks for a `.sha256`, `.sha512` or `.sha1` file next to the `.lex` URL, applies the checksum mode above, and only moves the file into place once it is complete. The SHA-256 of the file is recorded as `integrity` in `lucee-lock.json`. Downloads are cached under `~/.lucli/extensions-cache/<sha256 of the URL>/`, so changing the URL always fetches the new file, even when the file name stays the same. A plain `http://` URL prints a warning; use `https://`.
+
 ## Configuration options
 
 Each option can be set as a Java system property, an environment variable or in `~/.lucli/settings.json`. The first one that is set wins, in that order.

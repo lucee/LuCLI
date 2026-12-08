@@ -22,12 +22,27 @@ import org.lucee.lucli.ui.ProgressBar;
  * it only gets its final name once it is complete and (when a checksum is available) verified.
  * A failed or mismatching download never leaves a file behind that looks like a finished one.</p>
  */
-class ArtifactDownloader {
+public class ArtifactDownloader {
+
+    /** Digest of a downloaded file as written to disk. */
+    public static final class Downloaded {
+        /** {@code SHA-256}, {@code SHA-512} or {@code SHA-1}. */
+        public final String algorithm;
+        public final String hex;
+        /** True when the digest was checked against a published checksum. */
+        public final boolean verified;
+
+        Downloaded(String algorithm, String hex, boolean verified) {
+            this.algorithm = algorithm;
+            this.hex = hex;
+            this.verified = verified;
+        }
+    }
 
     private final DownloadSettings settings;
     private final ArtifactChecksums checksums;
 
-    ArtifactDownloader(DownloadSettings settings) {
+    public ArtifactDownloader(DownloadSettings settings) {
         this(settings, new ArtifactChecksums());
     }
 
@@ -41,13 +56,24 @@ class ArtifactDownloader {
      */
     void download(String version, String fileName, String variant, String url, Path destination, boolean showProgress)
             throws IOException {
-        HttpRetries.call("download " + fileName, () -> {
-            downloadOnce(fileName, url, destination, showProgress);
-            return null;
-        });
+        HttpRetries.call("download " + fileName, () -> downloadOnce(fileName, url, destination, showProgress, null));
     }
 
-    private void downloadOnce(String fileName, String url, Path destination, boolean showProgress) throws IOException {
+    /**
+     * Download any file (for example a Lucee extension) with the same guarantees as
+     * Lucee artifacts: written to a {@code .part} file and moved into place only when
+     * complete, verified against a published {@code .sha256}/{@code .sha512}/{@code .sha1}
+     * sidecar according to {@code downloads.checksum}.
+     *
+     * @return the digest of the written file (the verified algorithm, or SHA-256 when no
+     *         published checksum was available)
+     */
+    public Downloaded downloadFile(String fileName, String url, Path destination) throws IOException {
+        return HttpRetries.call("download " + fileName, () -> downloadOnce(fileName, url, destination, false, "SHA-256"));
+    }
+
+    private Downloaded downloadOnce(String fileName, String url, Path destination, boolean showProgress,
+            String fallbackAlgorithm) throws IOException {
         Files.createDirectories(destination.getParent());
 
         DownloadSettings.ChecksumMode mode = settings.getChecksumMode();
@@ -65,9 +91,11 @@ class ArtifactDownloader {
             }
         }
 
+        String algorithm = expected != null ? expected.algorithm : fallbackAlgorithm;
         Path part = destination.resolveSibling(destination.getFileName() + ".part");
+        String actual;
         try {
-            String actual = copy(url, part, expected == null ? null : expected.algorithm, showProgress);
+            actual = copy(url, part, algorithm, showProgress);
             if (expected != null && !expected.hex.equals(actual)) {
                 throw new IOException("Checksum mismatch for " + fileName + " (" + expected.algorithm + "): expected "
                         + expected.hex + " from " + expected.source + " but the download has " + actual
@@ -80,6 +108,7 @@ class ArtifactDownloader {
         if (expected != null) {
             System.out.println("Verified " + expected.algorithm + " checksum (" + expected.source + ")");
         }
+        return algorithm == null ? null : new Downloaded(algorithm, actual, expected != null);
     }
 
     /** Streams the URL into {@code target}; returns the hex digest, or null when {@code algorithm} is null. */
