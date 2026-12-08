@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 import org.lucee.lucli.LuCLI;
 import org.lucee.lucli.LuceeScriptEngine;
 import org.lucee.lucli.StringOutput;
+import org.lucee.lucli.deps.GitUrlValidator;
 import org.lucee.lucli.paths.LucliPaths;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -826,6 +827,14 @@ public static void installModule(String moduleName, String installName, String g
                 sourceDir = installFromArchiveUrl(tempDir, baseUrl);
             } else if (isGitAvailable()) {
                 // 2) Git available – use existing clone semantics
+                try {
+                    GitUrlValidator.validateUrl(null, baseUrl);
+                    GitUrlValidator.validateRef(null, ref);
+                } catch (IllegalArgumentException e) {
+                    System.err.println(e.getMessage());
+                    System.exit(1);
+                    return;
+                }
                 sourceDir = cloneWithGit(tempDir, baseUrl, ref);
             } else if (isGithubHttpsUrl(baseUrl)) {
                 // 3) Git not available, but GitHub HTTPS URL – fall back to archive
@@ -1063,13 +1072,13 @@ public static void installModule(String moduleName, String installName, String g
             // branch, avoiding checkout failures for older tags.
             runGitCommand(
                 null,
-                new String[]{"git", "clone", "--depth", "1", "--branch", ref, baseUrl, cloneDir.toString()}
+                new String[]{"git", "clone", "--depth", "1", "--branch", ref, "--", baseUrl, cloneDir.toString()}
             );
         } else {
             // No specific ref requested – use a shallow clone of the default branch
             runGitCommand(
                 null,
-                new String[]{"git", "clone", "--depth", "1", baseUrl, cloneDir.toString()}
+                new String[]{"git", "clone", "--depth", "1", "--", baseUrl, cloneDir.toString()}
             );
         }
 
