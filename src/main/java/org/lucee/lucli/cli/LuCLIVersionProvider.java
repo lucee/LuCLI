@@ -11,6 +11,7 @@ public class LuCLIVersionProvider implements IVersionProvider {
     
     @Override
     public String[] getVersion() throws Exception {
-        return new String[]{ LuCLI.getVersionInfo(true) };
+        // picocli prints each element on its own line
+        return LuCLI.getVersionInfo(true).stripTrailing().split("\\R");
     }
 }

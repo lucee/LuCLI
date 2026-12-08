@@ -81,7 +81,7 @@ mvn clean package \
 - `branding.promptPrefix`: prompt prefix in interactive usage
 - `branding.homeDirName`: profile home directory under the user home
 - `branding.backupsDirName`: optional explicit backups directory name
-- `branding.bannerText`: banner text (`\n` becomes real newlines)
+- `branding.bannerText`: banner text shown by `--version-long` (`\n` becomes real newlines)
 
 If branding is not enabled or the binary name does not match, LuCLI falls back to normal built-in profile resolution.
 
