@@ -1,10 +1,15 @@
 package org.lucee.lucli.cli.commands;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintStream;
 import java.net.InetAddress;
@@ -243,47 +248,29 @@ public class DaemonCommand implements Callable<Integer> {
     /**
      * Very small LSP framing implementation:
      * - Reads Content-Length header
-     * - Reads that many bytes
+     * - Reads that many bytes (UTF-8 encoded body)
      * - Passes JSON to CFML module main(message, context)
      * - Echo implementation: module can just return the message or a struct.
      */
     private void handleLspClient(Socket client) throws IOException {
-        BufferedReader reader = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8));
-        BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(client.getOutputStream(), StandardCharsets.UTF_8));
+        InputStream in = new BufferedInputStream(client.getInputStream());
+        OutputStream out = new BufferedOutputStream(client.getOutputStream());
 
         while (true) {
-            // Read headers until blank line
-            String line;
-            int contentLength = -1;
-            while ((line = reader.readLine()) != null && !line.isEmpty()) {
-                String header = line.trim();
-                if (header.toLowerCase().startsWith("content-length:")) {
-                    String value = header.substring("content-length:".length()).trim();
-                    try {
-                        contentLength = Integer.parseInt(value);
-                    } catch (NumberFormatException nfe) {
-                        LuCLI.error("Invalid Content-Length header: " + header);
-                        return;
-                    }
-                }
+            String json;
+            try {
+                json = LspFraming.readMessage(in);
+            } catch (EOFException eof) {
+                return; // client closed mid-message
+            } catch (IOException ioe) {
+                LuCLI.error(ioe.getMessage());
+                return;
             }
-
-            if (contentLength <= 0) {
+            if (json == null) {
                 // No more messages or invalid header; end client session
                 return;
             }
 
-            char[] buf = new char[contentLength];
-            int read = 0;
-            while (read < contentLength) {
-                int r = reader.read(buf, read, contentLength - read);
-                if (r == -1) {
-                    return; // client closed
-                }
-                read += r;
-            }
-
-            String json = new String(buf, 0, read);
             if (LuCLI.debug) {
                 LuCLI.debug("LSP", "Received LSP message: " + json);
             }
@@ -313,10 +300,7 @@ public class DaemonCommand implements Callable<Integer> {
             // If the CFML side returned a JSON string, send it back using LSP
             // framing. Notifications (no id) will generally return null.
             if (responseJson != null && !responseJson.isEmpty()) {
-                String header = "Content-Length: " + responseJson.length() + "\r\n\r\n";
-                writer.write(header);
-                writer.write(responseJson);
-                writer.flush();
+                LspFraming.writeMessage(out, responseJson);
             }
         }
     }

@@ -1,0 +1,1 @@
+**Fix: `daemon --lsp` Counts `Content-Length` in UTF-8 Bytes (`#201`):** The LSP daemon now reads and writes message bodies as UTF-8 bytes, as the protocol requires, instead of counting characters. Messages with non-ASCII text (for example umlauts in a file path) are answered correctly and no longer break the next message on the same connection.
