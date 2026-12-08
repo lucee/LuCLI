@@ -53,7 +53,30 @@ class DaemonCommandExitCodeTest {
         }
     }
 
+    private static final String TOKEN = "exit-code-test-token";
+    private static boolean sendToken;
+
+    /**
+     * Creates a daemon that accepts {@link #TOKEN} when the daemon requires a
+     * request token, so the test does not depend on that feature.
+     */
+    private static DaemonCommand newDaemon() throws Exception {
+        DaemonCommand daemon = new DaemonCommand();
+        try {
+            java.lang.reflect.Field f = DaemonCommand.class.getDeclaredField("expectedToken");
+            f.setAccessible(true);
+            f.set(daemon, TOKEN);
+            sendToken = true;
+        } catch (NoSuchFieldException ignored) {
+            // daemon without request tokens
+        }
+        return daemon;
+    }
+
     private static DaemonCommand.DaemonResponse roundTrip(DaemonCommand daemon, String requestJson) throws Exception {
+        if (sendToken) {
+            requestJson = requestJson.replaceFirst("^\\{", "{\"token\":\"" + TOKEN + "\",");
+        }
         Method handle = DaemonCommand.class.getDeclaredMethod("handleJsonClient", Socket.class);
         handle.setAccessible(true);
         try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
@@ -87,7 +110,7 @@ class DaemonCommandExitCodeTest {
 
     @Test
     void failingCommandReturnsExitCodeAndDaemonKeepsServing() throws Exception {
-        DaemonCommand daemon = new DaemonCommand();
+        DaemonCommand daemon = newDaemon();
 
         DaemonCommand.DaemonResponse failed = roundTrip(daemon,
                 "{\"id\":\"1\",\"argv\":[\"modules\",\"uninstall\",\"does-not-exist\"]}");
