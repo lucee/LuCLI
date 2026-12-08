@@ -118,7 +118,7 @@ class DaemonCommandExitCodeTest {
         assertEquals(1, failed.exitCode);
         assertTrue(failed.output.contains("is not installed"), failed.output);
 
-        DaemonCommand.DaemonResponse next = roundTrip(daemon, "{\"id\":\"2\",\"argv\":[\"--version\"]}");
+        DaemonCommand.DaemonResponse next = roundTrip(daemon, "{\"id\":\"2\",\"argv\":[\"modules\",\"list\"]}");
         assertEquals("2", next.id);
         assertEquals(0, next.exitCode, next.output);
     }
