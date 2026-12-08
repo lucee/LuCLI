@@ -67,7 +67,11 @@ EOF
 }
 
 @test "issue #71: pom configures JReleaser plugin to use jreleaser.yml" {
-    run grep -F '<configFile>${project.basedir}/jreleaser.yml</configFile>' "${LUCLI_ROOT_DIR}/pom.xml"
+    # the plugin reads ${jreleaser.config.file}, which defaults to the root jreleaser.yml and which the release
+    # workflow overrides with the generated copy
+    run grep -F '<jreleaser.config.file>${project.basedir}/jreleaser.yml</jreleaser.config.file>' "${LUCLI_ROOT_DIR}/pom.xml"
+    assert_success
+    run grep -F '<configFile>${jreleaser.config.file}</configFile>' "${LUCLI_ROOT_DIR}/pom.xml"
     assert_success
 }
 
