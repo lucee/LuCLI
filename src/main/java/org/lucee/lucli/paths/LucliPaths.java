@@ -92,6 +92,62 @@ public final class LucliPaths {
     }
 
     /**
+     * True when {@code name} can be used as a single directory entry below a LuCLI
+     * managed directory (module or server name): not blank, not {@code .} or
+     * {@code ..}, and without path separators, a drive prefix or control characters.
+     */
+    public static boolean isSafeChildName(String name) {
+        if (name == null || name.isBlank()) {
+            return false;
+        }
+        if (name.equals(".") || name.equals("..")) {
+            return false;
+        }
+        // Windows drive prefix (C:, C:x) would resolve against another root
+        if (name.length() >= 2 && name.charAt(1) == ':' && Character.isLetter(name.charAt(0))) {
+            return false;
+        }
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c == '/' || c == '\\' || c < 0x20 || c == 0x7f) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Resolve {@code name} as a direct child of {@code root}.
+     *
+     * <p>Rejects names that are not a single path segment (see
+     * {@link #isSafeChildName(String)}) and verifies that the normalized result is
+     * a direct child of the normalized root, so a module or server name can never
+     * point outside the directory it belongs to.</p>
+     *
+     * @param kind label used in the error message, e.g. {@code "module"} or {@code "server"}
+     * @throws IllegalArgumentException if the name is invalid
+     */
+    public static Path childOf(Path root, String name, String kind) {
+        String label = (kind == null || kind.isBlank()) ? "" : kind + " ";
+        if (!isSafeChildName(name)) {
+            throw new IllegalArgumentException("Invalid " + label + "name '" + name
+                + "': a name must not be empty, '.', '..' or contain path separators.");
+        }
+        Path normalizedRoot = root.toAbsolutePath().normalize();
+        Path child;
+        try {
+            child = normalizedRoot.resolve(name).normalize();
+        } catch (java.nio.file.InvalidPathException e) {
+            throw new IllegalArgumentException("Invalid " + label + "name '" + name + "': " + e.getReason() + ".");
+        }
+        if (!normalizedRoot.equals(child.getParent())) {
+            throw new IllegalArgumentException("Invalid " + label + "name '" + name
+                + "': it resolves outside " + normalizedRoot + ".");
+        }
+        return child;
+    }
+
+    /**
      * Build a resolved paths object for a known LuCLI home path.
      */
     public static ResolvedPaths forHome(Path lucliHome, String source) {

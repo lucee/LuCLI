@@ -727,7 +727,7 @@ private static ModuleOptions parseArguments(String[] args) {
         }
         
         Path modulesDir = getModulesDirectory();
-        Path moduleDir = modulesDir.resolve(moduleName);
+        Path moduleDir = LucliPaths.childOf(modulesDir, moduleName, "module");
         
         if (!Files.exists(moduleDir)) {
             throw new IllegalArgumentException("Module '" + moduleName + "' not found. Run '" + binaryName() + " modules list' to see available modules.");
@@ -1195,7 +1195,14 @@ public static void installModule(String moduleName, String installName, String g
         }
 
         Path modulesDir = getModulesDirectory();
-        Path moduleDir = modulesDir.resolve(moduleName);
+        Path moduleDir;
+        try {
+            moduleDir = LucliPaths.childOf(modulesDir, moduleName, "module");
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            System.exit(1);
+            return;
+        }
 
         if (!Files.exists(moduleDir)) {
             System.err.println("Module '" + moduleName + "' is not installed.");
@@ -1233,7 +1240,14 @@ public static void installModule(String moduleName, String installName, String g
 
         // Protect development modules (those with a .git directory) from being overwritten
         Path modulesDir = getModulesDirectory();
-        Path moduleDir = modulesDir.resolve(moduleName);
+        Path moduleDir;
+        try {
+            moduleDir = LucliPaths.childOf(modulesDir, moduleName, "module");
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            System.exit(1);
+            return;
+        }
         if (Files.isDirectory(moduleDir.resolve(".git"))) {
             System.err.println("Module '" + moduleName + "' is a Git working copy at: " + moduleDir);
             System.err.println("Please update it using git (e.g. git pull) instead of '" + binaryName() + " modules update'.");
@@ -1265,6 +1279,9 @@ public static void installModule(String moduleName, String installName, String g
      * Check if a module exists
      */
     public static boolean moduleExists(String moduleName) {
+        if (!LucliPaths.isSafeChildName(moduleName)) {
+            return false;
+        }
         try {
             Path modulesDir = getModulesDirectory();
             Path moduleDir = modulesDir.resolve(moduleName);

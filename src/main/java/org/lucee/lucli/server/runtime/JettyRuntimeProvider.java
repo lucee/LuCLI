@@ -88,7 +88,7 @@ public final class JettyRuntimeProvider implements RuntimeProvider {
         Path luceeJar = manager.ensureLuceeJar(luceeVersion, variant);
 
         // Create JETTY_BASE (server instance directory)
-        Path jettyBase = manager.getServersDir().resolve(config.name);
+        Path jettyBase = manager.serverDirFor(config.name);
         if (Files.exists(jettyBase) && forceReplace) {
             TomcatConfigSupport.deleteDirectoryRecursively(jettyBase);
         }

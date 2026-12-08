@@ -44,7 +44,7 @@ public final class LuceeExpressRuntimeProvider implements RuntimeProvider {
         TomcatConfigSupport.displayPortDetails(config, foreground, null);
 
         // Create CATALINA_BASE (server instance directory)
-        Path catalinaBase = manager.getServersDir().resolve(config.name);
+        Path catalinaBase = manager.serverDirFor(config.name);
         if (Files.exists(catalinaBase) && forceReplace) {
             TomcatConfigSupport.deleteDirectoryRecursively(catalinaBase);
         }

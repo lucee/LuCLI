@@ -180,3 +180,31 @@ EOF
     assert_failure
     assert_output_contains "File not found"
 }
+
+@test "modules uninstall rejects names outside the modules directory" {
+    mkdir -p "${LUCLI_HOME}/sentinel"
+    local victim="${BATS_TEST_TMPDIR}/victim"
+    mkdir -p "${victim}"
+
+    run_lucli modules uninstall ..
+    assert_failure
+    assert_output_contains "Invalid module name"
+    [ -d "${LUCLI_HOME}/sentinel" ]
+
+    run_lucli modules uninstall ../sentinel
+    assert_failure
+    [ -d "${LUCLI_HOME}/sentinel" ]
+
+    run_lucli modules uninstall "${victim}"
+    assert_failure
+    [ -d "${victim}" ]
+}
+
+@test "server prune --name rejects names outside the servers directory" {
+    mkdir -p "${LUCLI_HOME}/s2"
+
+    run_lucli server prune --name ../s2 --force
+    assert_failure
+    assert_output_contains "Invalid server name"
+    [ -d "${LUCLI_HOME}/s2" ]
+}

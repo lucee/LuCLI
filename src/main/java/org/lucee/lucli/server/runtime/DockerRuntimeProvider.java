@@ -63,8 +63,7 @@ public final class DockerRuntimeProvider implements RuntimeProvider {
         config = portResult.updatedConfig;
 
         // Prepare per-server instance directory under ~/.lucli/servers
-        Path serversDir = manager.getServersDir();
-        Path serverInstanceDir = serversDir.resolve(config.name);
+        Path serverInstanceDir = manager.serverDirFor(config.name);
         if (Files.exists(serverInstanceDir) && forceReplace) {
             org.lucee.lucli.server.TomcatConfigSupport.deleteDirectoryRecursively(serverInstanceDir);
         }
