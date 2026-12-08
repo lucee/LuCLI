@@ -640,7 +640,12 @@ public class LuCLI implements Callable<Integer> {
         });
         
         // Execute the command
-        int exitCode = cmd.execute(args);
+        int exitCode;
+        try {
+            exitCode = cmd.execute(args);
+        } catch (CommandExitException exit) {
+            exitCode = exit.getExitCode();
+        }
         
         // Print timing results if enabled
         Timer.printResults();

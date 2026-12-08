@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+import org.lucee.lucli.CommandExitException;
 import org.lucee.lucli.StringOutput;
 
 /**
@@ -63,7 +64,7 @@ public class LogCommand {
             if (serverInstance == null) {
                 System.err.println("No running server found for the current directory.");
                 System.err.println("Use 'lucli server start' to start a server first.");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
             
             // Get the log file path based on the type and log name
@@ -75,7 +76,7 @@ public class LogCommand {
                     System.err.println("Web logs may not exist until the web context is initialized.");
                     System.err.println("Try accessing your application first to generate web logs.");
                 }
-                System.exit(1);
+                throw new CommandExitException(1);
             }
             
             // Display the log
@@ -87,7 +88,7 @@ public class LogCommand {
             
         } catch (Exception e) {
             System.err.println("Error accessing server logs: " + e.getMessage());
-            System.exit(1);
+            throw new CommandExitException(1);
         }
     }
     
@@ -288,7 +289,7 @@ public class LogCommand {
                         if (type == null) {
                             System.err.println("Invalid log type: " + args[i]);
                             System.err.println("Valid types are: tomcat, server, web");
-                            System.exit(1);
+                            throw new CommandExitException(1);
                         }
                         options.logType = type;
                     }
@@ -308,7 +309,7 @@ public class LogCommand {
                             options.lines = Integer.parseInt(args[++i]);
                         } catch (NumberFormatException e) {
                             System.err.println("Invalid number of lines: " + args[i]);
-                            System.exit(1);
+                            throw new CommandExitException(1);
                         }
                     }
                     break;

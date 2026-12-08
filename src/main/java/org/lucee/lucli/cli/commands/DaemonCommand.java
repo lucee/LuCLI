@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 
+import org.lucee.lucli.CommandExitException;
 import org.lucee.lucli.LuCLI;
 import org.lucee.lucli.LuceeScriptEngine;
 import org.lucee.lucli.StringOutput;
@@ -157,9 +158,12 @@ public class DaemonCommand implements Callable<Integer> {
             stringOutput.setOutputStream(capture);
             stringOutput.setErrorStream(capture);
 
-            // Reuse the main Picocli command pipeline without System.exit().
+            // Reuse the main Picocli command pipeline; commands never end the JVM.
             picocli.CommandLine cmd = new picocli.CommandLine(new org.lucee.lucli.LuCLI());
             exitCode = cmd.execute(request.argv);
+        } catch (CommandExitException exit) {
+            // The command ended with an exit code; keep serving.
+            exitCode = exit.getExitCode();
         } catch (Exception e) {
             exitCode = 1;
             baos.writeBytes(("Daemon execution error: " + e.getMessage() + "\n").getBytes(StandardCharsets.UTF_8));

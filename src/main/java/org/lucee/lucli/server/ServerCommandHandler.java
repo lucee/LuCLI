@@ -12,6 +12,7 @@ import java.util.List;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 
+import org.lucee.lucli.CommandExitException;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -2589,7 +2590,7 @@ public class ServerCommandHandler {
             // Print directly to console for CLI mode
             if (isError) {
                 System.err.println(message);
-                System.exit(1);
+                throw new CommandExitException(1);
             } else {
                 System.out.println(message);
             }

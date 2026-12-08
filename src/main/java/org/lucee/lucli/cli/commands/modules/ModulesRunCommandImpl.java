@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
+import org.lucee.lucli.CommandExitException;
 import org.lucee.lucli.LuceeScriptEngine;
 import org.lucee.lucli.paths.LucliPaths;
 
@@ -65,7 +66,7 @@ public class ModulesRunCommandImpl implements Callable<Integer> {
     private void runModule() throws Exception {
         if (moduleName == null || moduleName.trim().isEmpty()) {
             System.err.println("Module name is required for run command.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
         
         Path modulesDir = getModulesDirectory();
@@ -82,7 +83,7 @@ public class ModulesRunCommandImpl implements Callable<Integer> {
             System.err.println("Module '" + moduleName + "' not found.");
             System.err.println("Available modules:");
             listAvailableModules(modulesDir);
-            System.exit(1);
+            throw new CommandExitException(1);
         }
         
         // Look for Module.cfc
@@ -94,7 +95,7 @@ public class ModulesRunCommandImpl implements Callable<Integer> {
             engine.executeModule(moduleName, argsArray);
         } else {
             System.err.println("Module '" + moduleName + "' does not have a Module.cfc file.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
     }
 
