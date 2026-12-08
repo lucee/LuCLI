@@ -23,6 +23,11 @@ public class DependencyConfig {
     // Source: git, http, file, maven
     @JsonProperty("source")
     private String source = "git";
+
+    // True once "source" was set explicitly (lucee.json, CLI), so an explicit
+    // "git" is not mistaken for the field default and re-inferred.
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean sourceExplicit;
     
     // Git-specific properties
     @JsonProperty("url")
@@ -93,8 +98,11 @@ public class DependencyConfig {
             }
         }
         
-        // Infer source from type
-        if (source == null || source.equals("git")) {
+        // Infer source from type. An explicit "git" on a cfml/jar dependency is
+        // kept as is; only the field default (or no source) is inferred.
+        boolean explicitGit = sourceExplicit && "git".equals(source)
+                && !"java".equals(type) && !"extension".equals(type);
+        if (!explicitGit && (source == null || source.equals("git"))) {
             if ("java".equals(type)) {
                 source = "maven";
             }
@@ -117,7 +125,7 @@ public class DependencyConfig {
                 }
             }
             else if (url != null) {
-                if (url.startsWith("git") || url.contains("github.com") || url.contains("gitlab.com")) {
+                if (looksLikeGitUrl(url)) {
                     source = "git";
                 } else {
                     source = "http";
@@ -212,6 +220,36 @@ public class DependencyConfig {
     
     public void setSource(String source) {
         this.source = source;
+        this.sourceExplicit = source != null;
+    }
+
+    /**
+     * Whether a URL without an explicit source should be treated as a git
+     * repository: the known git hosts, a {@code .git} suffix, the ssh/git
+     * schemes, or the scp form {@code user@host:path}.
+     */
+    static boolean looksLikeGitUrl(String url) {
+        if (url == null) {
+            return false;
+        }
+        String u = url.trim();
+        int hash = u.indexOf('#');
+        if (hash >= 0) {
+            u = u.substring(0, hash);
+        }
+        String lower = u.toLowerCase(java.util.Locale.ROOT);
+        if (lower.startsWith("git") || lower.contains("github.com") || lower.contains("gitlab.com")) {
+            return true;
+        }
+        if (lower.startsWith("ssh://")) {
+            return true;
+        }
+        String path = lower.endsWith("/") ? lower.substring(0, lower.length() - 1) : lower;
+        if (path.endsWith(".git")) {
+            return true;
+        }
+        // scp form: user@host:path (no scheme)
+        return !lower.contains("://") && lower.matches("^[^/@:\\s]+@[^/:\\s]+:.+");
     }
     
     public String getUrl() {
