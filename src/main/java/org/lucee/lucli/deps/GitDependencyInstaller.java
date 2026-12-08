@@ -1,12 +1,20 @@
 package org.lucee.lucli.deps;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import org.lucee.lucli.Settings;
@@ -26,6 +34,10 @@ public class GitDependencyInstaller implements DependencyInstaller {
     private final Path projectDir;
     private final Path cacheRoot;
     private final Settings settings;
+    /** Upper bound for a single git command (clone/fetch of a large repository included). */
+    private Duration gitTimeout = DEFAULT_GIT_TIMEOUT;
+
+    static final Duration DEFAULT_GIT_TIMEOUT = Duration.ofMinutes(30);
     
     public GitDependencyInstaller(Path projectDir) {
         this.projectDir = projectDir;
@@ -42,6 +54,11 @@ public class GitDependencyInstaller implements DependencyInstaller {
         this.cacheRoot = Paths.get(lucliHome, "deps", "git-cache");
     }
     
+    /** For tests: shorten the per-command git timeout. */
+    void setGitTimeout(Duration gitTimeout) {
+        this.gitTimeout = gitTimeout;
+    }
+
     @Override
     public boolean supports(DependencyConfig dep) {
         return "git".equals(dep.getSource());
@@ -114,16 +131,9 @@ public class GitDependencyInstaller implements DependencyInstaller {
      */
     private void ensureRepository(Path repoDir, String url) throws Exception {
         if (Files.exists(repoDir.resolve(".git"))) {
-            ProcessBuilder pb = new ProcessBuilder("git", "fetch", "--tags");
-            pb.directory(repoDir.toFile());
-            pb.redirectErrorStream(true);
-            
-            Process process = pb.start();
-            int exitCode = process.waitFor();
-            
-            if (exitCode != 0) {
-                String output = new String(process.getInputStream().readAllBytes());
-                throw new RuntimeException("Git fetch failed: " + output);
+            ProcessResult fetch = runGit(repoDir, "fetch", "--tags");
+            if (fetch.exitCode != 0) {
+                throw new RuntimeException("Git fetch failed: " + fetch.output);
             }
         } else if (Files.exists(repoDir)) {
             // Directory exists but is not a git repo - treat as corrupt cache
@@ -195,15 +205,9 @@ public class GitDependencyInstaller implements DependencyInstaller {
      */
     private void cloneRepository(String url, Path targetDir) throws Exception {
         // Clone with single branch only (faster)
-        ProcessBuilder pb = new ProcessBuilder("git", "clone", "--single-branch", "--", url, targetDir.toString());
-        pb.redirectErrorStream(true);
-        
-        Process process = pb.start();
-        int exitCode = process.waitFor();
-        
-        if (exitCode != 0) {
-            String output = new String(process.getInputStream().readAllBytes());
-            throw new RuntimeException("Git clone failed: " + output);
+        ProcessResult clone = runGit(null, "clone", "--single-branch", "--", url, targetDir.toString());
+        if (clone.exitCode != 0) {
+            throw new RuntimeException("Git clone failed: " + clone.output);
         }
     }
     
@@ -212,31 +216,16 @@ public class GitDependencyInstaller implements DependencyInstaller {
      */
     private void checkoutRef(Path repoDir, String ref) throws Exception {
         // Try to checkout directly first (works for branches)
-        ProcessBuilder pb = new ProcessBuilder("git", "checkout", ref);
-        pb.directory(repoDir.toFile());
-        pb.redirectErrorStream(true);
+        ProcessResult checkout = runGit(repoDir, "checkout", ref);
         
-        Process process = pb.start();
-        int exitCode = process.waitFor();
-        
-        if (exitCode != 0) {
+        if (checkout.exitCode != 0) {
             // If checkout failed, fetch all tags and try again (for tags)
-            ProcessBuilder fetchPb = new ProcessBuilder("git", "fetch", "--tags");
-            fetchPb.directory(repoDir.toFile());
-            fetchPb.redirectErrorStream(true);
-            Process fetchProcess = fetchPb.start();
-            fetchProcess.waitFor();
+            runGit(repoDir, "fetch", "--tags");
             
             // Try checkout again
-            pb = new ProcessBuilder("git", "checkout", ref);
-            pb.directory(repoDir.toFile());
-            pb.redirectErrorStream(true);
-            process = pb.start();
-            exitCode = process.waitFor();
-            
-            if (exitCode != 0) {
-                String output = new String(process.getInputStream().readAllBytes());
-                throw new RuntimeException("Git checkout failed for ref '" + ref + "': " + output);
+            checkout = runGit(repoDir, "checkout", ref);
+            if (checkout.exitCode != 0) {
+                throw new RuntimeException("Git checkout failed for ref '" + ref + "': " + checkout.output);
             }
         }
     }
@@ -245,21 +234,73 @@ public class GitDependencyInstaller implements DependencyInstaller {
      * Get the current commit hash
      */
     private String getCommitHash(Path repoDir) throws Exception {
-        ProcessBuilder pb = new ProcessBuilder("git", "rev-parse", "HEAD");
-        pb.directory(repoDir.toFile());
-        pb.redirectErrorStream(true);
-        
-        Process process = pb.start();
-        String output = new String(process.getInputStream().readAllBytes()).trim();
-        int exitCode = process.waitFor();
-        
-        if (exitCode != 0) {
+        ProcessResult revParse = runGit(repoDir, "rev-parse", "HEAD");
+        String output = revParse.output.trim();
+        if (revParse.exitCode != 0) {
             throw new RuntimeException("Git rev-parse failed: " + output);
         }
         
         return output;
     }
     
+    /** Exit code and combined stdout/stderr of a finished process. */
+    static final class ProcessResult {
+        final int exitCode;
+        final String output;
+
+        ProcessResult(int exitCode, String output) {
+            this.exitCode = exitCode;
+            this.output = output;
+        }
+    }
+
+    private ProcessResult runGit(Path dir, String... args) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>(args.length + 1);
+        command.add("git");
+        command.addAll(Arrays.asList(args));
+        return run(command, dir, gitTimeout);
+    }
+
+    /**
+     * Run a process and wait for it, reading its combined output while it runs.
+     * Reading only after {@code waitFor()} deadlocks as soon as the process writes
+     * more than the OS pipe buffer (e.g. {@code git fetch --tags} on a repository
+     * with thousands of tags). A process that is still running after
+     * {@code timeout} is killed and reported as an error.
+     */
+    static ProcessResult run(List<String> command, Path dir, Duration timeout)
+            throws IOException, InterruptedException {
+        ProcessBuilder pb = new ProcessBuilder(command);
+        if (dir != null) {
+            pb.directory(dir.toFile());
+        }
+        pb.redirectErrorStream(true);
+        Process process = pb.start();
+        process.getOutputStream().close();
+
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        Thread reader = new Thread(() -> {
+            try (InputStream in = process.getInputStream()) {
+                in.transferTo(buffer);
+            } catch (IOException ignored) {
+                // process was killed or closed its output
+            }
+        }, "lucli-process-output");
+        reader.setDaemon(true);
+        reader.start();
+
+        if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+            process.descendants().forEach(ProcessHandle::destroyForcibly);
+            process.destroyForcibly();
+            process.waitFor(10, TimeUnit.SECONDS);
+            reader.join(TimeUnit.SECONDS.toMillis(5));
+            throw new IOException("'" + String.join(" ", command) + "' did not finish within "
+                    + timeout.toSeconds() + " seconds and was stopped.");
+        }
+        reader.join();
+        return new ProcessResult(process.exitValue(), buffer.toString(StandardCharsets.UTF_8));
+    }
+
     /**
      * Copy directory recursively
      */
