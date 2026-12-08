@@ -1,14 +1,11 @@
 package org.lucee.lucli.server;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 
 import org.lucee.lucli.StringOutput;
 
@@ -195,69 +192,50 @@ public class LogCommand {
     }
     
     /**
-     * Display log content with tail functionality
+     * Display the last {@code lines} lines of the log, or the whole log when
+     * {@code lines} is not positive. Implemented in Java, so it works the same on
+     * all platforms and only reads the requested tail of large logs.
      */
     private static void displayLog(Path logFile, int lines) throws IOException {
         if (lines > 0) {
-            // Use tail command if available, otherwise read from end
-            try {
-                ProcessBuilder pb = new ProcessBuilder("tail", "-n", String.valueOf(lines), logFile.toString());
-                Process process = pb.start();
-                
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        System.out.println(line);
-                    }
-                }
-                process.waitFor();
-            } catch (Exception e) {
-                // Fallback to reading entire file (not ideal for large files)
-                List<String> allLines = Files.readAllLines(logFile);
-                int start = Math.max(0, allLines.size() - lines);
-                for (int i = start; i < allLines.size(); i++) {
-                    System.out.println(allLines.get(i));
-                }
-            }
-        } else {
-            // Display entire file
-            List<String> allLines = Files.readAllLines(logFile);
-            for (String line : allLines) {
+            for (String line : LogTail.lastLines(logFile, lines)) {
                 System.out.println(line);
             }
+        } else {
+            LogTail.printAll(logFile, System.out);
         }
     }
     
     /**
-     * Follow log file (like tail -f)
+     * Follow log file (like tail -f), in Java so it also works on Windows.
      */
     private static void followLog(Path logFile, int initialLines) {
         try {
-            // Show initial lines if requested
-            if (initialLines > 0) {
-                displayLog(logFile, initialLines);
-            }
-            
-            // Use tail -f command
-            ProcessBuilder pb = new ProcessBuilder("tail", "-f", logFile.toString());
-            Process process = pb.start();
-            
-            // Handle Ctrl-C to stop following
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                process.destroy();
-                System.out.println("\nStopped following log file.");
-            }));
-            
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    System.out.println(line);
+            long start;
+            try (java.nio.channels.SeekableByteChannel ch = Files.newByteChannel(logFile)) {
+                start = ch.size();
+                if (initialLines > 0) {
+                    for (String line : LogTail.lastLines(ch, start, initialLines)) {
+                        System.out.println(line);
+                    }
                 }
             }
-            
+            System.out.flush();
+
+            java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
+            Thread follower = Thread.currentThread();
+            // Handle Ctrl-C to stop following
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                running.set(false);
+                follower.interrupt();
+                System.out.println("\nStopped following log file.");
+            }));
+
+            LogTail.follow(logFile, start, System.out, running::get, 250L);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (Exception e) {
             System.err.println("Error following log file: " + e.getMessage());
-            System.err.println("Follow mode requires the 'tail' command to be available.");
         }
     }
     
