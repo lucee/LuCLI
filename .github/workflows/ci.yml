@@ -8,7 +8,8 @@ on:
   push:
     branches: [ master, develop ]
   pull_request:
-    branches: [ main, master ]
+    # release branches are named after the version they release (X.Y.Z, see release.yml)
+    branches: [ main, master, '[0-9]*.[0-9]*.[0-9]*' ]
   workflow_call:
     inputs:
       include_macos:

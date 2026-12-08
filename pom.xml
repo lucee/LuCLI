@@ -38,6 +38,9 @@
     <jarsigner.storepass></jarsigner.storepass>
     <jarsigner.keypass></jarsigner.keypass>
     <branding.enabled>false</branding.enabled>
+
+    <!-- JReleaser config; the Release workflow passes -Djreleaser.config.file with the repository variables and the RC settings applied -->
+    <jreleaser.config.file>${project.basedir}/jreleaser.yml</jreleaser.config.file>
     <branding.binaryName></branding.binaryName>
     <branding.profileName></branding.profileName>
     <branding.displayName></branding.displayName>
@@ -301,7 +304,7 @@
             all; JReleaser resolves JRELEASER_GITHUB_TOKEN from the environment
             natively.
           -->
-          <configFile>${project.basedir}/jreleaser.yml</configFile>
+          <configFile>${jreleaser.config.file}</configFile>
         </configuration>
       </plugin>
       <plugin>
