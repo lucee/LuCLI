@@ -1,20 +1,28 @@
 name: Release
 
 # A release is a manual run of this workflow (Actions > Release > Run workflow), like the Lucee extensions.
-# Input: the release version X.Y.Z (and optionally the next development version, default patch + 1).
+# Input: the version X.Y.Z, the qualifier (final or RC), for an RC the RC number, and optionally the next development
+# version (final default patch + 1). A final is X.Y.Z (tag vX.Y.Z), an RC is X.Y.Z-RC<n> (tag vX.Y.Z-RC<n>).
+# It runs from main or from the release branch named X.Y.Z (the branch the post-release commit goes to).
 # The run, in order:
-#   1. validates the version (X.Y.Z, tag vX.Y.Z and GitHub release do not exist yet), then runs the full CI
-#   2. commits the release version: pom.xml = X.Y.Z, changelog.d fragments assembled, "## Unreleased" moved to "## X.Y.Z"
-#   3. builds jar, launchers, exe, deb and checksums, and checks that the jar reports X.Y.Z
-#   4. tags vX.Y.Z on that commit, then JReleaser publishes the GitHub Release, the Homebrew formula and the Scoop manifest
-#   5. pushes the Docker image X.Y.Z and latest
-#   6. commits the next X.Y.Z.1-SNAPSHOT version and pushes it to main (release commit and next-version commit are
-#      pushed together; when main moved during the run only the changelog assemble/move and the next version are re-applied
-#      on top of it). The push uses GITHUB_TOKEN and appears as github-actions[bot]. The MainBranch ruleset must
-#      list the GitHub Actions app as a bypass actor, or the push is rejected.
+#   1. validates the inputs (tag vVERSION and GitHub release do not exist yet), then runs the full CI
+#   2. commits the release version: pom.xml = VERSION. A final also assembles the changelog.d fragments and moves
+#      "## Unreleased" to "## X.Y.Z". An RC leaves CHANGELOG.md and the fragments untouched.
+#   3. builds jar, launchers, exe, deb and checksums, and checks that the jar reports VERSION
+#   4. tags vVERSION on that commit, then JReleaser publishes the GitHub Release. A final also publishes the Homebrew
+#      formula and the Scoop manifest. An RC publishes only a GitHub pre-release (not marked latest) whose notes are
+#      built from the changelog.d fragments; no Homebrew, no Scoop.
+#   5. pushes the Docker image VERSION (a final also latest; an RC never pushes latest)
+#   6. commits the next version and pushes it to the branch the run was started on (release commit and next-version
+#      commit are pushed together; when the branch moved during the run only the next version (and for a final the
+#      changelog assemble/move) are re-applied on top of it). A final goes to X.Y.(Z+1).1-SNAPSHOT, an RC puts the
+#      version back that the branch had before the run. The push uses GITHUB_TOKEN and appears as github-actions[bot].
+#      The ruleset of that branch (MainBranch for main) must list the GitHub Actions app as a bypass actor, or the
+#      push is rejected.
 # "dry_run" does everything up to and including the build, runs JReleaser with --dry-run and builds the Docker image
-# without pushing. It creates no tag, no release and no commit on main, and may run from any branch.
-# A release never touches R2 or the expiring snapshot prefix (see snapshot.yml); LuCLI is never published to Maven Central.
+# without pushing. It creates no tag, no release and no commit, and may run from any branch.
+# A release never touches R2 or the expiring snapshot prefix (see snapshot.yml). LuCLI is never published to Maven
+# Central: no step of this workflow deploys there, and an RC additionally fails when the JReleaser config has a deploy section.
 #
 # Repository settings:
 #   secrets   JRELEASER_GITHUB_TOKEN (or HOMEBREW_TAP_TOKEN), optional JRELEASER_HOMEBREW_GITHUB_TOKEN and JRELEASER_SCOOP_GITHUB_TOKEN:
@@ -22,17 +30,26 @@ name: Release
 #             DOCKERHUB_USERNAME, DOCKERHUB_TOKEN
 #   variables (all optional) HOMEBREW_TAP_OWNER / HOMEBREW_TAP_REPO (default cybersonic/homebrew-tap),
 #             SCOOP_BUCKET_OWNER / SCOOP_BUCKET_REPO (default cybersonic/scoop-bucket), DOCKER_IMAGE (default markdrew/lucli)
-#   github-actions[bot] must be allowed to push to main (the commit of the next version).
+#   github-actions[bot] must be allowed to push to main and to the release branches (the commit of the next version).
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version X.Y.Z, for example 0.7.0'
+        description: 'Release version X.Y.Z, for example 1.0.0 (without the RC suffix, it is added from the qualifier)'
         required: true
         type: string
+      qualifier:
+        description: 'final: publishes X.Y.Z everywhere. RC: publishes X.Y.Z-RC<n> as a GitHub pre-release and Docker tag only (no latest, Homebrew or Scoop)'
+        type: choice
+        options: [final, RC]
+        default: final
+      rc_number:
+        description: 'RC number n for X.Y.Z-RC<n> (required for qualifier RC, ignored for final)'
+        required: false
+        type: string
       next_version:
-        description: 'Next development version X.Y.Z (becomes X.Y.Z.1-SNAPSHOT). Empty: release version + 1 patch'
+        description: 'Next development version X.Y.Z (becomes X.Y.Z.1-SNAPSHOT). Empty: final = release version + 1 patch, RC = the version the branch had before the run'
         required: false
         type: string
       dry_run:
@@ -55,6 +72,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.check.outputs.version }}
+      base_version: ${{ steps.check.outputs.base_version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
       next_version: ${{ steps.check.outputs.next_version }}
     steps:
       - uses: actions/checkout@v4
@@ -66,27 +85,47 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_QUALIFIER: ${{ inputs.qualifier }}
+          INPUT_RC: ${{ inputs.rc_number }}
           INPUT_NEXT: ${{ inputs.next_version }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
-          VERSION="${INPUT_VERSION#v}"
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::[${INPUT_VERSION}] is not a release version (X.Y.Z)"; exit 1
+          BASE="${INPUT_VERSION#v}"
+          if ! [[ "$BASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::[${INPUT_VERSION}] is not a release version (X.Y.Z); choose RC with the qualifier and rc_number inputs, not in the version"; exit 1
           fi
-          if [[ "$DRY_RUN" != "true" && "$GITHUB_REF" != "refs/heads/main" ]]; then
-            echo "::error::A release runs from main (this run is on ${GITHUB_REF}); use dry_run to test another branch"; exit 1
+          case "${INPUT_QUALIFIER:-final}" in
+            final)
+              VERSION="$BASE"; PRERELEASE=false
+              if [[ -n "$INPUT_RC" ]]; then echo "::warning::rc_number [${INPUT_RC}] is ignored for a final"; fi ;;
+            RC)
+              if ! [[ "$INPUT_RC" =~ ^[1-9][0-9]*$ ]]; then
+                echo "::error::[${INPUT_RC}] is not an RC number (a positive integer, for example 1)"; exit 1
+              fi
+              VERSION="${BASE}-RC${INPUT_RC}"; PRERELEASE=true ;;
+            *)
+              echo "::error::[${INPUT_QUALIFIER}] is not a qualifier (final or RC)"; exit 1 ;;
+          esac
+          if [[ "$DRY_RUN" != "true" && "$GITHUB_REF" != "refs/heads/main" && "$GITHUB_REF" != "refs/heads/${BASE}" ]]; then
+            echo "::error::A release of ${BASE} runs from main or from the branch ${BASE} (this run is on ${GITHUB_REF}); use dry_run to test another branch"; exit 1
           fi
           if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null || gh release view "v${VERSION}" >/dev/null 2>&1; then
             echo "::error::v${VERSION} already exists (tag or GitHub release)"; exit 1
           fi
-          NEXT="$(./scripts/release.sh next-snapshot-version "$VERSION" "$INPUT_NEXT")"
+          if [[ "$PRERELEASE" == "true" && -z "$INPUT_NEXT" ]]; then
+            NEXT=""   # an RC puts back the version the branch had, the release job reads it from pom.xml
+          else
+            NEXT="$(./scripts/release.sh next-snapshot-version "$BASE" "$INPUT_NEXT")"
+          fi
           UNRELEASED="$(./scripts/release.sh unreleased-count)"
-          echo "Releasing ${VERSION}, next development version ${NEXT}, ${UNRELEASED} Unreleased changelog entries"
-          if [[ "$UNRELEASED" -eq 0 ]] && ! grep -qE "^##[[:space:]]+${VERSION//./\\.}[[:space:]]*$" CHANGELOG.md; then
-            echo "::error::No changelog.d fragments, no Unreleased entries in CHANGELOG.md, and no '## ${VERSION}' section, nothing to release"; exit 1
+          echo "Releasing ${VERSION} from ${GITHUB_REF_NAME}, next development version ${NEXT:-<unchanged>}, ${UNRELEASED} Unreleased changelog entries"
+          if [[ "$UNRELEASED" -eq 0 ]] && ! grep -qE "^##[[:space:]]+${BASE//./\\.}[[:space:]]*$" CHANGELOG.md; then
+            echo "::error::No changelog.d fragments, no Unreleased entries in CHANGELOG.md, and no '## ${BASE}' section, nothing to release"; exit 1
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "base_version=${BASE}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
           echo "next_version=${NEXT}" >> "$GITHUB_OUTPUT"
 
   ci-verification:
@@ -108,7 +147,10 @@ jobs:
       contents: write
     env:
       VERSION: ${{ needs.validate.outputs.version }}
+      BASE_VERSION: ${{ needs.validate.outputs.base_version }}
+      PRERELEASE: ${{ needs.validate.outputs.prerelease }}
       NEXT_VERSION: ${{ needs.validate.outputs.next_version }}
+      BRANCH: ${{ github.ref_name }}
       DRY_RUN: ${{ inputs.dry_run }}
       DOCKER_IMAGE: ${{ vars.DOCKER_IMAGE || 'markdrew/lucli' }}
     steps:
@@ -136,9 +178,16 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           echo "START_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          # an RC without next_version puts back the version the branch has now
+          echo "PREVIOUS_VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout | tr -d '\r')" >> "$GITHUB_ENV"
           ./scripts/release.sh set-version "$VERSION"
-          ./scripts/release.sh changelog-release "$VERSION"
-          git add pom.xml CHANGELOG.md changelog.d
+          if [[ "$PRERELEASE" == "true" ]]; then
+            # an RC keeps CHANGELOG.md and the changelog.d fragments, they are consumed by the final
+            git add pom.xml
+          else
+            ./scripts/release.sh changelog-release "$VERSION"
+            git add pom.xml CHANGELOG.md changelog.d
+          fi
           git commit -m "Release ${VERSION}"
           git log --stat -1
 
@@ -158,8 +207,14 @@ jobs:
           git tag -a "v${VERSION}" -m "LuCLI ${VERSION}"
           git push origin "refs/tags/v${VERSION}"
 
-      - name: Publish GitHub release, Homebrew tap, and Scoop bucket with JReleaser
+      - name: Write the RC release notes from the changelog.d fragments
+        if: env.PRERELEASE == 'true'
+        run: ./scripts/release.sh prerelease-notes "$VERSION" target/release-notes.md
+
+      - name: Publish the GitHub release with JReleaser, a final also the Homebrew tap and Scoop bucket
         env:
+          LUCLI_PRERELEASE: ${{ env.PRERELEASE }}
+          LUCLI_RELEASE_NOTES: ${{ env.PRERELEASE == 'true' && 'target/release-notes.md' || '' }}
           JRELEASER_GITHUB_TOKEN: ${{ secrets.JRELEASER_GITHUB_TOKEN || secrets.HOMEBREW_TAP_TOKEN || github.token }}
           JRELEASER_HOMEBREW_GITHUB_TOKEN: ${{ secrets.JRELEASER_HOMEBREW_GITHUB_TOKEN || secrets.HOMEBREW_TAP_TOKEN || secrets.JRELEASER_GITHUB_TOKEN }}
           JRELEASER_SCOOP_GITHUB_TOKEN: ${{ secrets.JRELEASER_SCOOP_GITHUB_TOKEN || secrets.JRELEASER_GITHUB_TOKEN || secrets.HOMEBREW_TAP_TOKEN }}
@@ -170,7 +225,11 @@ jobs:
         run: |
           set -euo pipefail
           # jreleaser.yml with the tap and bucket repositories from the repository variables applied
+          # For an RC the config is a GitHub pre-release only (not latest, packagers off, notes from the fragments)
           ./scripts/release.sh jreleaser-config target/jreleaser-run.yml
+          if [[ "$PRERELEASE" == "true" ]] && grep -qE '^[[:space:]]*(deploy|maven|nexus2|mavenCentral)[[:space:]]*:' target/jreleaser-run.yml; then
+            echo "::error::an RC must never be deployed to Maven Central, but the JReleaser config has a deploy section"; exit 1
+          fi
           ARGS=()
           [[ "$DRY_RUN" == "true" ]] && ARGS+=(-Djreleaser.dry.run=true)
           mvn -B -DskipTests=true -Djreleaser.config.file=target/jreleaser-run.yml "${ARGS[@]}" jreleaser:full-release
@@ -198,25 +257,32 @@ jobs:
             linux/arm64/v8
           tags: |
             ${{ env.DOCKER_IMAGE }}:${{ env.VERSION }}
-            ${{ env.DOCKER_IMAGE }}:latest
+            ${{ env.PRERELEASE != 'true' && format('{0}:latest', env.DOCKER_IMAGE) || '' }}
 
-      - name: Commit the next development version to main
+      - name: Commit the next development version to the branch of this run
         if: inputs.dry_run != true
         run: |
           set -euo pipefail
+          NEXT_VERSION="${NEXT_VERSION:-$PREVIOUS_VERSION}"
           ./scripts/release.sh set-version "$NEXT_VERSION"
           git add pom.xml
           git commit -m "Set version to ${NEXT_VERSION}"
-          git fetch origin main
-          if [[ "$(git rev-parse origin/main)" == "$START_SHA" ]]; then
-            echo "main did not move, pushing the release commit and the next version"
-            git push origin HEAD:main
+          git fetch origin "$BRANCH"
+          if [[ "$(git rev-parse "origin/${BRANCH}")" == "$START_SHA" ]]; then
+            echo "${BRANCH} did not move, pushing the release commit and the next version"
+            git push origin "HEAD:${BRANCH}"
           else
-            echo "::warning::main moved during the release, re-applying the changelog assemble/move and the next version on top of it"
-            git checkout -q -B next-version origin/main
-            ./scripts/release.sh changelog-release "$VERSION"
-            ./scripts/release.sh set-version "$NEXT_VERSION"
-            git add pom.xml CHANGELOG.md changelog.d
-            git commit -m "Set version to ${NEXT_VERSION} after release ${VERSION}"
-            git push origin HEAD:main
+            echo "::warning::${BRANCH} moved during the release, re-applying the next version on top of it"
+            git checkout -q -B next-version "origin/${BRANCH}"
+            if [[ "$PRERELEASE" == "true" ]]; then
+              ./scripts/release.sh set-version "$NEXT_VERSION"
+              git add pom.xml
+              git commit -m "Set version to ${NEXT_VERSION} after release ${VERSION}"
+            else
+              ./scripts/release.sh changelog-release "$VERSION"
+              ./scripts/release.sh set-version "$NEXT_VERSION"
+              git add pom.xml CHANGELOG.md changelog.d
+              git commit -m "Set version to ${NEXT_VERSION} after release ${VERSION}"
+            fi
+            git push origin "HEAD:${BRANCH}"
           fi

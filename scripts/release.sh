@@ -263,9 +263,38 @@ def override(text, packager, owner, name):
 e = os.environ.get
 s = override(s, "brew", e("LUCLI_HOMEBREW_OWNER", ""), e("LUCLI_HOMEBREW_REPO", ""))
 s = override(s, "scoop", e("LUCLI_SCOOP_OWNER", ""), e("LUCLI_SCOOP_REPO", ""))
+if e("LUCLI_PRERELEASE", "") == "true":
+    # An RC is only a GitHub pre-release: not marked latest, no Homebrew formula, no Scoop manifest,
+    # and the notes come from a file (the changelog.d fragments) instead of the commit list.
+    block = "    prerelease:\n      enabled: true\n    makeLatest: 'false'\n"
+    notes = e("LUCLI_RELEASE_NOTES", "")
+    if notes:
+        block += "    changelog:\n      external: " + notes + "\n"
+    s, n = re.subn(r"(?m)^(    skipTag: true\n)", lambda m: m.group(1) + block, s, count=1)
+    if n != 1:
+        raise SystemExit("release.github.skipTag not found in jreleaser.yml")
+    for packager in ("brew", "scoop"):
+        s, n = re.subn(r"(?m)^(  " + packager + r":\n(?:    #.*\n)*    active: )ALWAYS$", lambda m: m.group(1) + "NEVER", s, count=1)
+        if n != 1:
+            raise SystemExit("packagers." + packager + ".active: ALWAYS not found in jreleaser.yml")
 open(os.environ["OUT_FILE"], "w", encoding="utf-8").write(s)
 PY
     log_success "JReleaser config written to $out"
+}
+
+# Release notes of an RC: the pending changelog.d fragments and Unreleased bullets. Nothing is consumed or deleted.
+prerelease_notes() {
+    local version=$1
+    local out=$2
+    local entries
+    entries=$(get_unreleased_changelog_entries)
+    mkdir -p "$(dirname "$out")"
+    {
+        echo "Release candidate ${version}. A pre-release for testing, not the stable release."
+        echo
+        echo "$entries"
+    } > "$out"
+    log_success "RC release notes written to $out ($(printf '%s\n' "$entries" | grep -c . || true) entries)"
 }
 
 run_jreleaser() {
@@ -354,7 +383,10 @@ Commands:
                                  Print the next development version: 0.7.0.1-SNAPSHOT -> 0.7.0.2-SNAPSHOT
     next-snapshot-version <release-version> [next-version]
                                  Print the development version after a release (patch + 1, .1-SNAPSHOT, unless next-version is given)
-    jreleaser-config <file>      Write jreleaser.yml with the Homebrew/Scoop repositories overridden from LUCLI_* env vars
+    jreleaser-config <file>      Write jreleaser.yml with the Homebrew/Scoop repositories overridden from LUCLI_* env vars;
+                                 LUCLI_PRERELEASE=true (an RC) makes it a GitHub pre-release only: not latest, no Homebrew, no Scoop
+    prerelease-notes <version> <file>
+                                 Write the RC release notes from the changelog.d fragments (nothing is consumed)
     jreleaser-dry-run            Run JReleaser full-release in dry-run mode (needs a non-SNAPSHOT pom version)
     jreleaser-release            Run JReleaser full-release (actual release, normally done by the workflow)
 
@@ -403,6 +435,13 @@ case "${1:-}" in
             exit 1
         fi
         jreleaser_config "$2"
+        ;;
+    prerelease-notes)
+        if [ -z "${2:-}" ] || [ -z "${3:-}" ]; then
+            log_error "Version and output file required, e.g. $0 prerelease-notes 1.0.0-RC1 target/release-notes.md"
+            exit 1
+        fi
+        prerelease_notes "$2" "$3"
         ;;
     changelog-release)
         if [ -z "${2:-}" ]; then
