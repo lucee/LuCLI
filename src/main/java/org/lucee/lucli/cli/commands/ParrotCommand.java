@@ -20,7 +20,8 @@ import picocli.CommandLine.Parameters;
 @Command(
     name = "parrot",
     description = "Repeat back the provided text (proof of concept command)",
-    mixinStandardHelpOptions = true
+    mixinStandardHelpOptions = true,
+    hidden = true
 )
 public class ParrotCommand implements Callable<Integer> {
 

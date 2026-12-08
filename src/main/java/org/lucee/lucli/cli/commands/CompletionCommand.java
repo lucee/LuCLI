@@ -73,13 +73,7 @@ public class CompletionCommand implements Callable<Integer> {
         }
 
         private static String generateBashCompletion() {
-            // Use picocli's built-in AutoComplete generator so completion scripts
-            // follow the standard, well-tested format understood by bash and zsh.
-            CommandLine cmd = new CommandLine(new org.lucee.lucli.LuCLI());
-            String baseScript = AutoComplete.bash(binaryName(), cmd);
-            
-            // Post-process to make version completion dynamic
-            return makeDynamicVersionCompletion(baseScript);
+            return generateScript();
         }
     }
 
@@ -99,16 +93,111 @@ public class CompletionCommand implements Callable<Integer> {
         }
 
         private static String generateZshCompletion() {
-            // Picocli's generated bash completion script is also compatible with zsh
+            // The generated bash completion script is also compatible with zsh
             // (it contains the bashcompinit glue), so we can reuse the same script.
-            CommandLine cmd = new CommandLine(new org.lucee.lucli.LuCLI());
-            String baseScript = AutoComplete.bash(binaryName(), cmd);
-            
-            // Post-process to make version completion dynamic
-            return makeDynamicVersionCompletion(baseScript);
+            return generateScript();
         }
     }
     
+
+    /**
+     * Alias names that picocli cannot hide on their own (an alias is only hidden
+     * together with its command). They stay usable but are not offered.
+     */
+    private static final java.util.Set<String> HIDDEN_ALIASES = java.util.Set.of("tart", "runny");
+
+    /**
+     * Build the completion script for the active binary.
+     *
+     * Plain {@code lucli} gets the generated picocli script for its public
+     * commands. An aliased binary (e.g. {@code wheels}, set with
+     * {@code -Dlucli.binary.name}) forwards every argument to its module, so it
+     * is completed with the module's commands instead of LuCLI's own.
+     */
+    static String generateScript() {
+        String bin = binaryName();
+        if (isAliasedBinary(bin)) {
+            return moduleCompletionScript(bin, moduleCommandNames(bin));
+        }
+        // picocli's AutoComplete generator produces the standard script understood by bash and zsh.
+        CommandLine cmd = new CommandLine(new org.lucee.lucli.LuCLI());
+        pruneHiddenAliases(cmd);
+        return makeDynamicVersionCompletion(AutoComplete.bash(bin, cmd));
+    }
+
+    private static boolean isAliasedBinary(String bin) {
+        String normalized = org.lucee.lucli.profile.CliProfile.normalizeBinaryName(bin);
+        return normalized != null && !normalized.isEmpty() && !"lucli".equalsIgnoreCase(normalized);
+    }
+
+    /** Drop hidden alias names (see {@link #HIDDEN_ALIASES}) from the command tree. */
+    private static void pruneHiddenAliases(CommandLine cmd) {
+        CommandLine.Model.CommandSpec parentSpec = cmd.getCommandSpec();
+        for (CommandLine sub : new java.util.LinkedHashSet<>(cmd.getSubcommands().values())) {
+            CommandLine.Model.CommandSpec subSpec = sub.getCommandSpec();
+            String[] aliases = subSpec.aliases();
+            String[] kept = java.util.Arrays.stream(aliases)
+                    .filter(a -> !HIDDEN_ALIASES.contains(a)).toArray(String[]::new);
+            if (kept.length != aliases.length) {
+                // removeSubcommand drops every name of the command, so re-register it with the remaining aliases
+                parentSpec.removeSubcommand(subSpec.name());
+                subSpec.aliases(kept);
+                parentSpec.addSubcommand(subSpec.name(), sub);
+            }
+            pruneHiddenAliases(sub);
+        }
+    }
+
+    /**
+     * Public command names of the module behind an aliased binary, or an empty
+     * list when the module is not installed or cannot be inspected.
+     */
+    private static java.util.List<String> moduleCommandNames(String bin) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        try {
+            String module = org.lucee.lucli.profile.CliProfile.normalizeBinaryName(bin);
+            java.nio.file.Path modulesDir = org.lucee.lucli.modules.ModuleCommand.getModulesDirectory();
+            if (!java.nio.file.Files.isRegularFile(modulesDir.resolve(module).resolve("Module.cfc"))) {
+                return names;
+            }
+            lucee.runtime.type.Array meta = org.lucee.lucli.LuceeScriptEngine.getInstance()
+                    .getComponentMetadata("modules." + module + ".Module");
+            for (int i = 1; i <= meta.size(); i++) {
+                Object item = meta.get(i, null);
+                if (item instanceof lucee.runtime.type.Struct) {
+                    Object name = ((lucee.runtime.type.Struct) item).get("name", null);
+                    if (name != null && name.toString().matches("[A-Za-z0-9_-]+")) {
+                        names.add(name.toString());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // fall through: complete only the global options
+        }
+        return names;
+    }
+
+    /** A small bash/zsh (bashcompinit) script completing the first word with the given commands. */
+    static String moduleCompletionScript(String bin, java.util.List<String> commands) {
+        String ident = bin.replaceAll("[^A-Za-z0-9_]", "_");
+        String words = String.join(" ", commands) + (commands.isEmpty() ? "" : " ") + "--help --version";
+        StringBuilder sb = new StringBuilder();
+        sb.append("#!/usr/bin/env bash\n");
+        sb.append("# Completion for ").append(bin).append(" (module commands)\n");
+        sb.append("if [ -n \"$ZSH_VERSION\" ]; then\n");
+        sb.append("  autoload -U +X compinit && compinit\n");
+        sb.append("  autoload -U +X bashcompinit && bashcompinit\n");
+        sb.append("fi\n\n");
+        sb.append("_").append(ident).append("_complete() {\n");
+        sb.append("  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n");
+        sb.append("  if [ \"$COMP_CWORD\" -eq 1 ]; then\n");
+        sb.append("    COMPREPLY=( $(compgen -W \"").append(words).append("\" -- \"$cur\") )\n");
+        sb.append("  fi\n");
+        sb.append("}\n\n");
+        sb.append("complete -F _").append(ident).append("_complete -o default ").append(bin).append("\n");
+        return sb.toString();
+    }
+
     /**
      * Post-processes the generated completion script to replace hardcoded version arrays
      * with dynamic calls to the active binary's 'versions-list' command.
