@@ -489,7 +489,7 @@ public class LuceeServerConfig {
         // NOT resolved automatically here. This prevents read-only commands (status,
         // stop, list, config get, etc.) from prompting for the secrets passphrase.
         // Callers that actually need the resolved secrets (e.g. when starting a
-        // server or locking config) must explicitly call
+        // server) must explicitly call
         // resolveSecretPlaceholders(config, projectDir).
         
         // Ensure monitoring is initialized
@@ -1676,7 +1676,7 @@ public class LuceeServerConfig {
      * ${secret:NAME} is left intact so Lucee can handle ${...} at runtime.
      *
      * This method is intentionally public so that only commands that actually
-     * need secrets (e.g. server start, server lock) pay the cost of prompting
+     * need secrets (e.g. server start) pay the cost of prompting
      * for the secret store passphrase.
      */
     public static void resolveSecretPlaceholders(ServerConfig config, Path projectDir) throws IOException {

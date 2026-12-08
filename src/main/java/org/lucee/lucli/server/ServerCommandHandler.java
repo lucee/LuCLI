@@ -2118,9 +2118,10 @@ public class ServerCommandHandler {
                 config = LuceeServerConfig.applyEnvironment(config, environment.trim(), currentWorkingDirectory, cfgFile);
             }
 
-            // For server lock, resolve secrets so the locked snapshot does not
-            // depend on being able to read the secret store at runtime.
-            LuceeServerConfig.resolveSecretPlaceholders(config, currentWorkingDirectory);
+            // Secret placeholders (#secret:NAME#) are kept as-is in the snapshot.
+            // lucee-lock.json is usually committed, so resolved secret values must
+            // never be written to it; server start resolves them from the secret
+            // store, exactly like an unlocked start.
 
             // Compute hash of the underlying config file
             Path cfgPath = currentWorkingDirectory.resolve(cfgFile);
