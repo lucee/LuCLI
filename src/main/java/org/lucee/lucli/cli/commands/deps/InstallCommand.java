@@ -62,9 +62,19 @@ public class InstallCommand implements Callable<Integer> {
     @Option(names = {"--include-nested-deps"}, description = "Include nested project dependencies in dry-run output")
     private boolean includeNestedDeps;
     
+    private final Path rootProjectDir;
+
+    public InstallCommand() {
+        this(null);
+    }
+
+    /** For tests: install for the given project directory instead of the working directory. */
+    InstallCommand(Path projectDir) {
+        this.rootProjectDir = projectDir != null ? projectDir : Paths.get(".");
+    }
+
     @Override
     public Integer call() throws Exception {
-        Path rootProjectDir = Paths.get(".");
         LuceeServerManager lifecycleServerManager = null;
         LuceeServerConfig.ServerConfig lifecycleConfig = null;
         boolean beforeHooksRan = false;
@@ -294,6 +304,7 @@ public class InstallCommand implements Callable<Integer> {
         int successCount = 0;
         int skipCount = 0;
         int unchangedCount = 0;
+        java.util.List<String> failed = new java.util.ArrayList<>();
         
         
         for (DependencyConfig dep : allDeps) {
@@ -344,10 +355,12 @@ public class InstallCommand implements Callable<Integer> {
                     }
 
                     // After installation or reuse, check for nested lucee.json in the install directory
-                    if (effectiveLocked != null) {
-                        maybeInstallNestedProject(projectDir, effectiveLocked, dep.getName(), environment, production, force, dryRun, includeNestedDeps, depth, visited);
+                    if (effectiveLocked != null
+                            && !maybeInstallNestedProject(projectDir, effectiveLocked, dep.getName(), environment, production, force, dryRun, includeNestedDeps, depth, visited)) {
+                        failed.add(dep.getName() + " (nested project)");
                     }
                 } catch (Exception e) {
+                    failed.add(dep.getName());
                     StringOutput.Quick.error(" Failed to install " + dep.getName() + ": " + e.getMessage());
                     if (LuCLI.verbose || LuCLI.debug) {
                         e.printStackTrace();
@@ -386,6 +399,9 @@ public class InstallCommand implements Callable<Integer> {
         if (skipCount > 0) {
             StringOutput.Quick.info(skipCount + " dependencies skipped (unsupported sources)");
         }
+        if (!failed.isEmpty()) {
+            StringOutput.Quick.error(failed.size() + " dependencies failed: " + String.join(", ", failed));
+        }
         if (successCount > 0 || unchangedCount > 0) {
             if (useLockFile) {
                 StringOutput.Quick.info(" Updated lucee-lock.json");
@@ -407,7 +423,7 @@ public class InstallCommand implements Callable<Integer> {
             }
         }
         
-        return 0;
+        return failed.isEmpty() ? 0 : 1;
     }
     
     /**
@@ -648,8 +664,10 @@ public class InstallCommand implements Callable<Integer> {
     /**
      * Detect and install dependencies for a nested project if the installed dependency
      * directory contains a lucee.json file.
+     *
+     * @return false when the nested project's dependencies could not all be installed
      */
-    private void maybeInstallNestedProject(Path projectDir,
+    private boolean maybeInstallNestedProject(Path projectDir,
                                            LockedDependency locked,
                                            String dependencyName,
                                            String environment,
@@ -661,16 +679,16 @@ public class InstallCommand implements Callable<Integer> {
                                            Set<Path> visited) {
         String installPath = locked.getInstallPath();
         if (installPath == null || installPath.isBlank()) {
-            return;
+            return true;
         }
 
         Path candidateDir = projectDir.resolve(installPath).normalize();
         try {
             if (!Files.isDirectory(candidateDir)) {
-                return;
+                return true;
             }
             if (!Files.exists(candidateDir.resolve("lucee.json"))) {
-                return;
+                return true;
             }
 
             // Enforce maximum depth for nested installs
@@ -679,13 +697,13 @@ public class InstallCommand implements Callable<Integer> {
                     " Skipping nested project at " + candidateDir +
                     " for dependency " + dependencyName +
                     " because maximum nested dependency depth (" + MAX_NESTED_DEP_DEPTH + ") has been reached.");
-                return;
+                return true;
             }
 
             Path realCandidate = candidateDir.toRealPath();
             if (visited.contains(realCandidate)) {
                 // Avoid processing the same project directory multiple times (cycles / shared deps)
-                return;
+                return true;
             }
             visited.add(realCandidate);
 
@@ -698,13 +716,14 @@ public class InstallCommand implements Callable<Integer> {
                 StringOutput.Quick.info(" Installing dependencies for nested project: " + candidateDir);
             }
 
-            installDependenciesForProject(candidateDir, environment, production, force, dryRun, includeNestedDeps, depth + 1, visited);
+            return installDependenciesForProject(candidateDir, environment, production, force, dryRun, includeNestedDeps, depth + 1, visited) == 0;
         } catch (Exception e) {
             StringOutput.Quick.warning(" Failed to process nested project for dependency " + dependencyName +
                                        " at " + candidateDir + ": " + e.getMessage());
             if (LuCLI.verbose || LuCLI.debug) {
                 e.printStackTrace();
             }
+            return false;
         }
     }
 
