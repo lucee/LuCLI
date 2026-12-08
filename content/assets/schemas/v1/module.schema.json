@@ -43,6 +43,23 @@
       "description": "Creation timestamp for the module (ISO-8601).",
       "format": "date-time"
     },
+    "requires": {
+      "type": "object",
+      "description": "Minimum versions this module needs. LuCLI refuses to install or run the module when they are not met.",
+      "additionalProperties": false,
+      "properties": {
+        "lucli": {
+          "type": "string",
+          "description": "Minimum LuCLI version, for example '0.7.0' or '>=0.7.0'.",
+          "pattern": "^(>=\\s*)?[0-9]+(\\.[0-9]+)*([-+].*)?$"
+        },
+        "lucee": {
+          "type": "string",
+          "description": "Minimum Lucee version, for example '7.0.0' or '>=7.0.0'.",
+          "pattern": "^(>=\\s*)?[0-9]+(\\.[0-9]+)*([-+].*)?$"
+        }
+      }
+    },
     "envVars": {
       "type": "array",
       "description": "Shortcut list of environment aliases required by this module.",

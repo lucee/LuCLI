@@ -384,6 +384,33 @@ lucli cleaner /tmp/cache --force
 lucli cleaner report format=json
 ```
 
+## Requiring a minimum Lucee or LuCLI version
+
+A module can declare the oldest LuCLI and Lucee it works with in `module.json`:
+
+```json
+{
+  "name": "my-awesome-module",
+  "version": "1.0.0",
+  "requires": {
+    "lucli": "0.7.0",
+    "lucee": ">=7.0.0"
+  }
+}
+```
+
+- Both keys are optional. Each value is a **minimum** version, written as `7.0.0` or `>=7.0.0`.
+- Versions are compared by their numbers (`7.0` is the same as `7.0.0.0`); a qualifier such as `-SNAPSHOT` or `-RC` is ignored.
+- `lucee` is the Lucee engine that LuCLI runs modules in, which is the one bundled with your LuCLI.
+- `lucli modules install` refuses a module whose requirements are not met and does not install it. A module that is already installed fails with the same message when you run it.
+- A value that is not a minimum version (for example `^7` or a range) is reported as an error instead of being ignored.
+
+Example message:
+
+```
+Module 'my-awesome-module' requires Lucee 7.0.0 or newer, but this is Lucee 6.2.2.91. Use a LuCLI release that bundles a newer Lucee.
+```
+
 ## Declaring env and secret requirements
 
 Modules should declare runtime inputs in `module.json` so users can review and approve access during install/update.

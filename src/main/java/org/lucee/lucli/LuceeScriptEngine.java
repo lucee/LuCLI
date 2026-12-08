@@ -17,6 +17,7 @@ import javax.script.ScriptException;
 import org.lucee.lucli.modules.ModuleCommand;
 import org.lucee.lucli.paths.LucliPaths;
 import org.lucee.lucli.modules.ModuleConfig;
+import org.lucee.lucli.modules.ModuleRequirements;
 import org.lucee.lucli.modules.ModuleRuntimeConfigResolver;
 import org.lucee.lucli.secrets.LucliSecretProviderSupport;
 
@@ -417,6 +418,18 @@ public class LuceeScriptEngine {
             ensureBaseModuleUpToDate();
             Path moduleDir = ModuleCommand.getModulesDirectory().resolve(moduleName);
             ModuleConfig moduleConfig = ModuleConfig.load(moduleDir);
+            if (moduleConfig.getRequiresLucli() != null || moduleConfig.getRequiresLucee() != null) {
+                String unmet = ModuleRequirements.unmetMessage(moduleName, moduleConfig, LuCLI.getVersion(), () -> {
+                    try {
+                        return getVersion();
+                    } catch (Exception e) {
+                        return null;
+                    }
+                });
+                if (unmet != null) {
+                    throw new IllegalStateException(unmet);
+                }
+            }
             ModuleRuntimeConfigResolver resolver = ModuleRuntimeConfigResolver.fromSettings();
             ModuleRuntimeConfigResolver.ResolutionResult runtimeResolution =
                 resolver.resolve(moduleName, moduleConfig, getEffectiveRuntimeCwd());

@@ -885,6 +885,22 @@ public static void installModule(String moduleName, String installName, String g
             }
 
             ModuleConfig sourceConfig = ModuleConfig.load(sourceDir);
+
+            // Refuse a module that needs a newer LuCLI or Lucee than this one
+            String unmetRequirements = ModuleRequirements.unmetMessage(targetModuleName, sourceConfig,
+                    LuCLI.getVersion(), () -> {
+                        try {
+                            return LuceeScriptEngine.getInstance().getVersion();
+                        } catch (Exception e) {
+                            return null;
+                        }
+                    });
+            if (unmetRequirements != null) {
+                System.err.println(unmetRequirements);
+                System.err.println("Module was not installed.");
+                System.exit(1);
+            }
+
             ensureModulePermissionsGranted(targetModuleName, sourceConfig, autoApprovePermissions);
 
             Path modulesDir = getModulesDirectory();
