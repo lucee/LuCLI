@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.lucee.lucli.server.JmxOptions;
 import org.lucee.lucli.server.LuceeServerConfig;
 import org.lucee.lucli.server.TomcatConfigSupport;
 
@@ -165,11 +166,8 @@ public class JettyBaseConfigGenerator {
         jvmIni.append("-Djava.io.tmpdir=").append(jettyBase.resolve("tmp").toAbsolutePath()).append("\n");
 
         // JMX configuration if monitoring is enabled
-        if (config.monitoring != null && config.monitoring.enabled && config.monitoring.jmx != null) {
-            jvmIni.append("-Dcom.sun.management.jmxremote\n");
-            jvmIni.append("-Dcom.sun.management.jmxremote.port=").append(config.monitoring.jmx.port).append("\n");
-            jvmIni.append("-Dcom.sun.management.jmxremote.authenticate=false\n");
-            jvmIni.append("-Dcom.sun.management.jmxremote.ssl=false\n");
+        for (String jmxArg : JmxOptions.build(config)) {
+            jvmIni.append(jmxArg).append("\n");
         }
 
         // Additional JVM args from lucee.json
