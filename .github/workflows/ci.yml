@@ -83,7 +83,7 @@ jobs:
 
     - name: Publish Unit Test Results (Linux only)
       if: always() && runner.os == 'Linux'
-      uses: EnricoMi/publish-unit-test-result-action@v2
+      uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
       with:
         files: target/surefire-reports/*.xml
         check_name: Unit Tests (${{ matrix.os }}, Java ${{ matrix.java }})
@@ -160,7 +160,7 @@ jobs:
 
     - name: Publish Integration Test Results (Linux only)
       if: always() && runner.os == 'Linux'
-      uses: EnricoMi/publish-unit-test-result-action@v2
+      uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
       with:
         files: integration-test-results.xml
         check_name: Integration Tests (${{ matrix.os }}, Java ${{ matrix.java }})
