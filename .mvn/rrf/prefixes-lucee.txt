@@ -1,0 +1,2 @@
+# Limits the "lucee" repository (pom.xml) to the Lucee engine artifact; everything else resolves from Maven Central.
+/org/lucee/lucee

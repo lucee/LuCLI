@@ -18,7 +18,7 @@ You should see the LuCLI version, the bundled Lucee version and the Java version
 ```
 lucli --version
 LuCLI 0.7.0.21
-Lucee 7.0.4.34
+Lucee 7.1.2.195
 Java 21.0.13.1
 ```
 

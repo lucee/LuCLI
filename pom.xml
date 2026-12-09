@@ -22,12 +22,12 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ssXXX</maven.build.timestamp.format>
     <jline.version>3.30.15</jline.version>
-    <jackson.version>2.18.11</jackson.version>
-    <tomcat.embed.version>9.0.121</tomcat.embed.version>
+    <jackson.version>2.18.12</jackson.version>
+    <tomcat.embed.version>9.0.124</tomcat.embed.version>
     <commons.lang3.version>3.18.0</commons.lang3.version>
     <!-- Lucee OSGi-rebundled Log4j (same classes as Apache; keep org.lucee GAV) -->
-    <lucee.log4j.version>2.26.0</lucee.log4j.version>
-    <lucee.version>7.0.4.34</lucee.version>
+    <lucee.log4j.version>2.26.1</lucee.log4j.version>
+    <lucee.version>7.1.2.195</lucee.version>
     <!-- <lucee.classifier></lucee.classifier> -->
     <lucee.classifier>zero</lucee.classifier>
     
@@ -69,35 +69,20 @@
   </developers>
 
   <repositories>
-    <!-- Lucee official repository -->
-
-
+    <!-- Lucee official repository. Listed first: since 7.1 the engine jars (incl. the "zero" build used here) and
+         their full pom are published only here; Maven Central has a pom-only org.lucee:lucee (LDEV-6707).
+         .mvn/rrf/prefixes-lucee.txt limits this repository to org/lucee/lucee, so other lookups go straight to Central. -->
     <repository>
-      <id>oss-sonatype</id>
-      <url>https://oss.sonatype.org/content/repositories/releases/</url>
+      <id>lucee</id>
+      <url>https://maven.lucee-services.com</url>
       <releases>
         <enabled>true</enabled>
       </releases>
-    </repository>
-    <repository>
-        <id>sonatype-central-snapshots</id>
-        <name>Sonatype Central Snapshots</name>
-        <url>https://central.sonatype.com/repository/maven-snapshots</url>
-        <snapshots>
-            <enabled>true</enabled>
-            <updatePolicy>always</updatePolicy>
-        </snapshots>
-    </repository>
-
-    <!-- <repository>
-      <id>oss-sonatype-staging</id>
-      <url>https://oss.sonatype.org/service/local/staging/deploy/maven2/</url>
       <snapshots>
-        <enabled>true</enabled>
+        <enabled>false</enabled>
       </snapshots>
-    </repository> -->
-
-    <!-- Maven Central fallback -->
+    </repository>
+    <!-- Maven Central -->
     <repository>
       <id>central</id>
       <url>https://repo1.maven.org/maven2</url>
@@ -105,8 +90,18 @@
         <enabled>true</enabled>
       </releases>
     </repository>
-
-
+    <repository>
+      <id>sonatype-central-snapshots</id>
+      <name>Sonatype Central Snapshots</name>
+      <url>https://central.sonatype.com/repository/maven-snapshots</url>
+      <releases>
+        <enabled>false</enabled>
+      </releases>
+      <snapshots>
+        <enabled>true</enabled>
+        <updatePolicy>always</updatePolicy>
+      </snapshots>
+    </repository>
   </repositories>
 
   <dependencies>
