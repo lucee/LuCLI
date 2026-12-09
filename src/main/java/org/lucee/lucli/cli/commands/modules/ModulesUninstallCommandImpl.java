@@ -50,8 +50,7 @@ public class ModulesUninstallCommandImpl implements Callable<Integer> {
             moduleDir = LucliPaths.childOf(modulesDir, moduleName, "module");
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
-            System.exit(1);
-            return;
+            throw new CommandExitException(1);
         }
 
         if (!Files.exists(moduleDir)) {

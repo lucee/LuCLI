@@ -1220,8 +1220,7 @@ public static void installModule(String moduleName, String installName, String g
             moduleDir = LucliPaths.childOf(modulesDir, moduleName, "module");
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
-            System.exit(1);
-            return;
+            throw new CommandExitException(1);
         }
 
         if (!Files.exists(moduleDir)) {
@@ -1265,8 +1264,7 @@ public static void installModule(String moduleName, String installName, String g
             moduleDir = LucliPaths.childOf(modulesDir, moduleName, "module");
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
-            System.exit(1);
-            return;
+            throw new CommandExitException(1);
         }
         if (Files.isDirectory(moduleDir.resolve(".git"))) {
             System.err.println("Module '" + moduleName + "' is a Git working copy at: " + moduleDir);
