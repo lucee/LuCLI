@@ -31,7 +31,7 @@ jobs:
       image: ${{ vars.DOCKER_IMAGE || 'markdrew/lucli' }}:latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Markspresso
         run: lucli module install markspresso
@@ -40,7 +40,7 @@ jobs:
         run: |
           lucli markspresso build
       - name: Upload site artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: site-public
           path: public
@@ -53,7 +53,7 @@ jobs:
       apt_enabled: ${{ steps.apt-ready.outputs.apt_enabled }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Detect apt signing key availability
         id: signing-key-check
         # Only a boolean reaches the script; the key itself is never expanded into run:.
@@ -107,7 +107,7 @@ jobs:
       - name: Build APT repository payload
         if: ${{ steps.apt-ready.outputs.apt_enabled == 'true' }}
         id: create_repo
-        uses: morph027/apt-repo-action@b891498be5731844ce362eec9c07e929fe68f4fa # v3.10
+        uses: morph027/apt-repo-action@38fb34edc6d4cb1d2d82bd9c42157e8411248017 # v4.0
         with:
           repo-name: lucli
           scan-dir: dist/deb
@@ -125,7 +125,7 @@ jobs:
 
       - name: Upload apt artifact
         if: ${{ steps.apt-ready.outputs.apt_enabled == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: apt-public
           path: public/apt
@@ -140,20 +140,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download site artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: site-public
           path: public
 
       - name: Download apt artifact
         if: ${{ needs['build-apt-repo'].outputs.apt_enabled == 'true' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: apt-public
           path: public/apt
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: public
   # Single deploy job since we're just deploying
@@ -168,7 +168,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # - name: Sync JSON schemas into site
       #   run: |
@@ -178,10 +178,10 @@ jobs:
       # - name: Setup Pages
       #   uses: actions/configure-pages@v5
       # - name: Upload artifact
-      #   uses: actions/upload-pages-artifact@v3
+      #   uses: actions/upload-pages-artifact@v5
       #   with:
       #     # Upload entire repository
       #     path: './site/'
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
