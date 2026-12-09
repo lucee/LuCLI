@@ -301,6 +301,9 @@ This section expands on the basic configuration reference and documents every av
 |-----------------------|---------|---------|-------------|
 | `monitoring.enabled`  | boolean | `true`  | Enables JMX monitoring for this server. When `false`, no JMX system properties are added to the JVM. |
 | `monitoring.jmx.port` | integer | `8999`  | JMX port used by the monitoring dashboard and external tools. Must not conflict with `port` or `shutdownPort`. |
+| `monitoring.jmx.host` | string  | `bindAddress` | Address the JMX endpoint listens on. Defaults to the server's `bindAddress` (`127.0.0.1`). A non-loopback address is only used when `monitoring.jmx.passwordFile` is set; otherwise JMX stays on `127.0.0.1`. |
+| `monitoring.jmx.passwordFile` | string | – | JMX password file. Turns on JMX authentication (`com.sun.management.jmxremote.password.file`). The file must be readable only by the user running the server. |
+| `monitoring.jmx.accessFile` | string | – | Optional JMX access file (`com.sun.management.jmxremote.access.file`). |
 
 ### `jvm` settings
 

@@ -73,7 +73,8 @@ public final class TomcatConfigSupport {
         portInfo.append("\n  HTTP port:     ").append(config.port);
         portInfo.append("\n  Shutdown port: ").append(LuceeServerConfig.getEffectiveShutdownPort(config));
         if (config.monitoring != null && config.monitoring.enabled && config.monitoring.jmx != null) {
-            portInfo.append("\n  JMX port:      ").append(config.monitoring.jmx.port);
+            portInfo.append("\n  JMX port:      ").append(config.monitoring.jmx.port)
+                    .append(" (").append(JmxOptions.effectiveHost(config)).append(")");
         }
         if (LuceeServerConfig.isHttpsEnabled(config)) {
             portInfo.append("\n  HTTPS port:    ").append(LuceeServerConfig.getEffectiveHttpsPort(config));
@@ -83,6 +84,10 @@ public final class TomcatConfigSupport {
         if (LuceeServerConfig.isBindAllInterfaces(config)) {
             portInfo.append("\n\n\u26a0\ufe0f  Listening on all network interfaces: other machines on your network can reach this server.");
             portInfo.append("\n   Drop bindAddress from lucee.json (or --host) to listen on 127.0.0.1 only.");
+        }
+        String jmxNotice = JmxOptions.notice(config);
+        if (jmxNotice != null) {
+            portInfo.append("\n\n\u2139\ufe0f  ").append(jmxNotice);
         }
         if (foreground) {
             portInfo.append("\n\nPress Ctrl+C to stop the server\n");

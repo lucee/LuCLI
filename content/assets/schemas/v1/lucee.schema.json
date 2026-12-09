@@ -109,6 +109,18 @@
               "default": 8999,
               "minimum": 1,
               "maximum": 65535
+            },
+            "host": {
+              "type": "string",
+              "description": "Address the JMX endpoint listens on. Defaults to the server bindAddress (127.0.0.1). A non-loopback address is only used when passwordFile is set."
+            },
+            "passwordFile": {
+              "type": "string",
+              "description": "JMX password file (com.sun.management.jmxremote.password.file). Enables JMX authentication."
+            },
+            "accessFile": {
+              "type": "string",
+              "description": "Optional JMX access file (com.sun.management.jmxremote.access.file)."
             }
           }
         }

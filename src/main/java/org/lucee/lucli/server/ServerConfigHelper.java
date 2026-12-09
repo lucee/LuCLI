@@ -67,6 +67,9 @@ public class ServerConfigHelper {
         keys.add("jvm.additionalArgs");
         keys.add("monitoring.enabled");
         keys.add("monitoring.jmx.port");
+        keys.add("monitoring.jmx.host");
+        keys.add("monitoring.jmx.passwordFile");
+        keys.add("monitoring.jmx.accessFile");
         keys.add("admin.enabled");
         keys.add("admin.password");
         keys.add("enableLucee");
@@ -457,6 +460,9 @@ public class ServerConfigHelper {
         if (jmx == null) return null;
         switch (key) {
             case "port": return String.valueOf(jmx.port);
+            case "host": return jmx.host;
+            case "passwordFile": return jmx.passwordFile;
+            case "accessFile": return jmx.accessFile;
             default: return null;
         }
     }
@@ -469,6 +475,15 @@ public class ServerConfigHelper {
                 } catch (NumberFormatException e) { 
                     System.err.println("Invalid JMX port number: " + value); 
                 }
+                break;
+            case "host":
+                jmx.host = value;
+                break;
+            case "passwordFile":
+                jmx.passwordFile = value;
+                break;
+            case "accessFile":
+                jmx.accessFile = value;
                 break;
         }
     }

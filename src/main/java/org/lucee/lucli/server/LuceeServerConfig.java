@@ -252,6 +252,16 @@ public class LuceeServerConfig {
     
     public static class JmxConfig {
         public int port = 8999;
+        /**
+         * Address the JMX endpoint listens on. Defaults to the server's
+         * {@code bindAddress} (127.0.0.1). A non-loopback address is only used
+         * when {@link #passwordFile} is set.
+         */
+        public String host;
+        /** JMX password file ({@code com.sun.management.jmxremote.password.file}); enables JMX authentication. */
+        public String passwordFile;
+        /** Optional JMX access file ({@code com.sun.management.jmxremote.access.file}). */
+        public String accessFile;
     }
     
     public static class JvmConfig {
