@@ -56,8 +56,11 @@ jobs:
         uses: actions/checkout@v4
       - name: Detect apt signing key availability
         id: signing-key-check
+        # Only a boolean reaches the script; the key itself is never expanded into run:.
+        env:
+          HAS_APT_SIGNING_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY != '' }}
         run: |
-          if [ -n "${{ secrets.APT_GPG_PRIVATE_KEY }}" ]; then
+          if [ "$HAS_APT_SIGNING_KEY" = "true" ]; then
             echo "apt_enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "apt_enabled=false" >> "$GITHUB_OUTPUT"
@@ -104,7 +107,7 @@ jobs:
       - name: Build APT repository payload
         if: ${{ steps.apt-ready.outputs.apt_enabled == 'true' }}
         id: create_repo
-        uses: morph027/apt-repo-action@v3
+        uses: morph027/apt-repo-action@b891498be5731844ce362eec9c07e929fe68f4fa # v3.10
         with:
           repo-name: lucli
           scan-dir: dist/deb
