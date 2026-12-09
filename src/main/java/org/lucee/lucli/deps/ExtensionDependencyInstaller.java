@@ -1,16 +1,20 @@
 package org.lucee.lucli.deps;
 
 import org.lucee.lucli.config.DependencyConfig;
+import org.lucee.lucli.server.ArtifactDownloader;
+import org.lucee.lucli.server.DownloadSettings;
 
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Locale;
 
 /**
  * Installer for Lucee extension (.lex) dependencies.
@@ -103,14 +107,18 @@ public class ExtensionDependencyInstaller implements DependencyInstaller {
             String urlString = dep.getUrl().trim();
             locked.setResolved(urlString);
 
+            warnIfInsecure(urlString);
+            CachedDownload cached = downloadExtensionToCache(urlString);
+            locked.setIntegrity(cached.integrity);
+
             String absPath;
             if (materializeExtensionsOnInstall) {
                 String fallbackFilename = extractFilenameFromUrl(urlString);
                 Path targetPath = resolveInstallTarget(dep, fallbackFilename);
-                downloadExtensionToPath(urlString, targetPath);
+                copyIfDifferent(cached.file, targetPath);
                 absPath = targetPath.toAbsolutePath().toString();
             } else {
-                absPath = downloadExtensionToCache(urlString);
+                absPath = cached.file.toAbsolutePath().toString();
             }
 
             locked.setSource("path:" + absPath);
@@ -185,49 +193,18 @@ public class ExtensionDependencyInstaller implements DependencyInstaller {
      * Download .lex file from URL and deploy it to deploy folder
      */
     private static void deployExtensionFromUrl(String urlString, Path deployDir) throws Exception {
-        URL url = new URL(urlString);
-        HttpURLConnection connection = null;
-        
-        try {
-            // Extract filename from URL
-            String filename = extractFilenameFromUrl(urlString);
-            Path targetFile = deployDir.resolve(filename);
-            
-            // Skip if already exists
-            if (Files.exists(targetFile)) {
-                System.out.println("  Extension already deployed: " + filename);
-                return;
-            }
-            
-            // Download file
-            connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(30000); // 30 seconds
-            connection.setReadTimeout(30000);
-            
-            int responseCode = connection.getResponseCode();
-            if (responseCode != HttpURLConnection.HTTP_OK) {
-                throw new IOException("Failed to download extension from " + urlString + 
-                                    ". HTTP response code: " + responseCode);
-            }
-            
-            // Copy to deploy directory
-            try (InputStream in = connection.getInputStream();
-                 FileOutputStream out = new FileOutputStream(targetFile.toFile())) {
-                byte[] buffer = new byte[8192];
-                int bytesRead;
-                while ((bytesRead = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, bytesRead);
-                }
-            }
-            
-            System.out.println("  Downloaded extension: " + filename);
-            
-        } finally {
-            if (connection != null) {
-                connection.disconnect();
-            }
+        String filename = extractFilenameFromUrl(urlString);
+        Path targetFile = deployDir.resolve(filename);
+
+        // Skip if already exists (downloads are moved into place only when complete)
+        if (Files.exists(targetFile)) {
+            System.out.println("  Extension already deployed: " + filename);
+            return;
         }
+
+        warnIfInsecure(urlString);
+        new ArtifactDownloader(DownloadSettings.load()).downloadFile(filename, urlString, targetFile);
+        System.out.println("  Downloaded extension: " + filename);
     }
     
     /**
@@ -286,8 +263,8 @@ public class ExtensionDependencyInstaller implements DependencyInstaller {
             }
         }
         
-        // Fallback to hash-based name
-        return "extension-" + Math.abs(urlString.hashCode()) + ".lex";
+        // Fallback to a name derived from the full URL
+        return "extension-" + sha256Hex(urlString).substring(0, 16) + ".lex";
     }
 
     /**
@@ -334,63 +311,93 @@ public class ExtensionDependencyInstaller implements DependencyInstaller {
         Files.copy(normalizedSource, normalizedTarget, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    /**
-     * Download an extension .lex file into the shared cache directory and
-     * return the absolute path to the cached file. If the file already
-     * exists, it is reused without re-downloading.
-     */
-    private String downloadExtensionToCache(String urlString) throws Exception {
-        Files.createDirectories(cacheDir);
+    /** A .lex file in the shared cache and its integrity string for the lock file. */
+    static final class CachedDownload {
+        final Path file;
+        final String integrity;
 
-        String filename = extractFilenameFromUrl(urlString);
-        Path targetFile = cacheDir.resolve(filename);
-
-        if (Files.exists(targetFile)) {
-            return targetFile.toAbsolutePath().toString();
+        CachedDownload(Path file, String integrity) {
+            this.file = file;
+            this.integrity = integrity;
         }
-        downloadExtensionToPath(urlString, targetFile);
-        return targetFile.toAbsolutePath().toString();
     }
 
     /**
-     * Download an extension .lex file into the provided target path.
+     * Download an extension .lex file into the shared cache directory.
+     *
+     * <p>The cache entry is keyed by a SHA-256 of the full URL
+     * ({@code extensions-cache/<sha256(url)>/<filename>}), so two URLs that end in
+     * the same file name never share an entry. Files only get their final name once
+     * the download is complete and, when a published checksum exists, verified, so
+     * an existing cache entry can be reused as-is.</p>
      */
-    private void downloadExtensionToPath(String urlString, Path targetFile) throws Exception {
-        Path parent = targetFile.getParent();
+    CachedDownload downloadExtensionToCache(String urlString) throws Exception {
+        String filename = extractFilenameFromUrl(urlString);
+        Path targetFile = cacheDir.resolve(sha256Hex(urlString)).resolve(filename);
+
+        if (Files.isRegularFile(targetFile)) {
+            return new CachedDownload(targetFile, "sha256-" + sha256Hex(targetFile));
+        }
+        Files.createDirectories(targetFile.getParent());
+        ArtifactDownloader.Downloaded downloaded =
+            new ArtifactDownloader(DownloadSettings.load()).downloadFile(filename, urlString, targetFile);
+        // Always record SHA-256 so the lock entry is stable whether the file was
+        // just downloaded (and maybe verified with another algorithm) or reused.
+        String sha256 = "SHA-256".equals(downloaded.algorithm) ? downloaded.hex : sha256Hex(targetFile);
+        return new CachedDownload(targetFile, "sha256-" + sha256);
+    }
+
+    /**
+     * Copy {@code source} to {@code target} unless the target already has the same
+     * content. The copy goes to a temporary file first and is moved into place.
+     */
+    private static void copyIfDifferent(Path source, Path target) throws IOException {
+        Path parent = target.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        if (Files.exists(targetFile)) {
+        if (Files.isRegularFile(target)
+                && Files.size(target) == Files.size(source)
+                && Files.mismatch(source, target) == -1L) {
             return;
         }
-
-        URL url = new URL(urlString);
-        HttpURLConnection connection = null;
-
+        Path part = target.resolveSibling(target.getFileName() + ".part");
         try {
-            connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(30000); // 30 seconds
-            connection.setReadTimeout(30000);
-
-            int responseCode = connection.getResponseCode();
-            if (responseCode != HttpURLConnection.HTTP_OK) {
-                throw new IOException("Failed to download extension from " + urlString +
-                        ". HTTP response code: " + responseCode);
-            }
-
-            try (InputStream in = connection.getInputStream();
-                 FileOutputStream out = new FileOutputStream(targetFile.toFile())) {
-                byte[] buffer = new byte[8192];
-                int bytesRead;
-                while ((bytesRead = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, bytesRead);
-                }
-            }
+            Files.copy(source, part, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
         } finally {
-            if (connection != null) {
-                connection.disconnect();
+            Files.deleteIfExists(part);
+        }
+    }
+
+    private static void warnIfInsecure(String urlString) {
+        if (urlString.toLowerCase(Locale.ROOT).startsWith("http://")) {
+            System.err.println("Warning: extension URL uses plain http and can be tampered with in transit: "
+                + urlString + " (use https)");
+        }
+    }
+
+    static String sha256Hex(String value) {
+        return HexFormat.of().formatHex(sha256().digest(value.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static String sha256Hex(Path file) throws IOException {
+        MessageDigest digest = sha256();
+        try (InputStream in = Files.newInputStream(file)) {
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                digest.update(buffer, 0, read);
             }
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
         }
     }
 }
