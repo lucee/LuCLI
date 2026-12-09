@@ -126,12 +126,16 @@ public class GitDependencyInstaller implements DependencyInstaller {
     /**
      * Ensure the repository exists and is up to date:
      * - If repo dir doesn't exist: clone
-     * - If it exists and is a git repo: fetch --tags
+     * - If it exists and is a git repo: fetch all branches and tags
      * - If it exists but is not a git repo: signal corruption
      */
     private void ensureRepository(Path repoDir, String url) throws Exception {
         if (Files.exists(repoDir.resolve(".git"))) {
-            ProcessResult fetch = runGit(repoDir, "fetch", "--tags");
+            // Caches created by older versions were cloned with --single-branch
+            // and only track the default branch; widen the refspec so every
+            // branch is fetched.
+            runGit(repoDir, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
+            ProcessResult fetch = runGit(repoDir, "fetch", "--tags", "--force", "--prune", "origin");
             if (fetch.exitCode != 0) {
                 throw new RuntimeException("Git fetch failed: " + fetch.output);
             }
@@ -201,33 +205,56 @@ public class GitDependencyInstaller implements DependencyInstaller {
     
     /**
      * Clone a Git repository
-     * For tags/specific refs, we clone with --no-tags and fetch the ref separately
+     * All branches are cloned so any branch can be checked out as a ref.
      */
     private void cloneRepository(String url, Path targetDir) throws Exception {
-        // Clone with single branch only (faster)
-        ProcessResult clone = runGit(null, "clone", "--single-branch", "--", url, targetDir.toString());
+        ProcessResult clone = runGit(null, "clone", "--", url, targetDir.toString());
         if (clone.exitCode != 0) {
             throw new RuntimeException("Git clone failed: " + clone.output);
         }
     }
     
     /**
-     * Checkout a specific ref (tag, branch, or commit)
+     * Checkout a specific ref (tag, branch, or commit).
+     *
+     * <p>The ref is resolved to a commit as a tag first, then as the remote
+     * branch {@code origin/<ref>}, then as a commit, and that commit is checked
+     * out detached. A local branch is never checked out: it would not move when
+     * the remote branch does, so a cached clone would keep installing an old
+     * commit.</p>
      */
     private void checkoutRef(Path repoDir, String ref) throws Exception {
-        // Try to checkout directly first (works for branches)
-        ProcessResult checkout = runGit(repoDir, "checkout", ref);
-        
+        String commit = resolveRef(repoDir, ref);
+        if (commit == null) {
+            // Tags that are not reachable from any branch are not part of a clone
+            runGit(repoDir, "fetch", "--tags", "--force", "origin");
+            commit = resolveRef(repoDir, ref);
+        }
+        if (commit == null) {
+            throw new RuntimeException("Git checkout failed for ref '" + ref
+                    + "': no tag, branch or commit with that name in the repository");
+        }
+        ProcessResult checkout = runGit(repoDir, "checkout", "--quiet", "--force", "--detach", commit);
         if (checkout.exitCode != 0) {
-            // If checkout failed, fetch all tags and try again (for tags)
-            runGit(repoDir, "fetch", "--tags");
-            
-            // Try checkout again
-            checkout = runGit(repoDir, "checkout", ref);
-            if (checkout.exitCode != 0) {
-                throw new RuntimeException("Git checkout failed for ref '" + ref + "': " + checkout.output);
+            throw new RuntimeException("Git checkout failed for ref '" + ref + "': " + checkout.output);
+        }
+    }
+
+    /** The commit a ref names (tag, then remote branch, then commit), or null. */
+    private String resolveRef(Path repoDir, String ref) throws Exception {
+        String[] candidates = {
+            "refs/tags/" + ref,
+            "refs/remotes/origin/" + ref,
+            ref
+        };
+        for (String candidate : candidates) {
+            ProcessResult r = runGit(repoDir, "rev-parse", "--verify", "--quiet",
+                    candidate + "^{commit}");
+            if (r.exitCode == 0 && !r.output.isBlank()) {
+                return r.output.trim();
             }
         }
+        return null;
     }
     
     /**
