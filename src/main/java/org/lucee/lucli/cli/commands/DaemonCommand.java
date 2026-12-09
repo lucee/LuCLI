@@ -62,6 +62,9 @@ public class DaemonCommand implements Callable<Integer> {
     @Option(names = "--module", description = "CFML module to use as LSP endpoint (e.g. LuceeLSP)")
     private String lspModuleName = "LuceeLSP";
 
+    /** Token every JSON request must carry; written to {@link DaemonToken#tokenFile(int)} on start. */
+    String expectedToken;
+
     @Override
     public Integer call() throws Exception {
         if (clientMode) {
@@ -78,7 +81,19 @@ public class DaemonCommand implements Callable<Integer> {
         LuCLI.info("Starting LuCLI JSON daemon on 127.0.0.1:" + port + " ...");
 
         try (ServerSocket server = new ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))) {
+            // Clients must send this token with every request (see DaemonToken).
+            java.nio.file.Path tokenFile = DaemonToken.tokenFile(port);
+            expectedToken = DaemonToken.create(tokenFile);
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                try {
+                    java.nio.file.Files.deleteIfExists(tokenFile);
+                } catch (IOException ignored) {
+                    // best effort
+                }
+            }, "lucli-daemon-token-cleanup"));
+
             LuCLI.info("LuCLI JSON daemon listening on 127.0.0.1:" + port);
+            LuCLI.info("Request token file: " + tokenFile);
 
             // Simple, single-threaded loop: handle one connection at a time.
             while (true) {
@@ -117,7 +132,8 @@ public class DaemonCommand implements Callable<Integer> {
         }
 
         if (LuCLI.debug) {
-            LuCLI.debug("Daemon", "Raw request from " + client.getRemoteSocketAddress() + ": " + line);
+            // The raw line carries the request token, so only its size is logged.
+            LuCLI.debug("Daemon", "Raw request from " + client.getRemoteSocketAddress() + ": " + line.length() + " chars");
         }
 
         ObjectMapper mapper = new ObjectMapper();
@@ -129,6 +145,18 @@ public class DaemonCommand implements Callable<Integer> {
                 LuCLI.debug("Daemon", "Failed to parse JSON request: " + e.getMessage());
             }
             writeJsonErrorResponse(writer, 1, "Invalid JSON request: " + e.getMessage());
+            return;
+        }
+
+        if (!DaemonToken.matches(expectedToken, request.token)) {
+            DaemonResponse denied = new DaemonResponse();
+            denied.id = request.id;
+            denied.exitCode = 1;
+            denied.output = "Missing or invalid 'token'. Send the token from " + DaemonToken.tokenFile(port)
+                    + " in the request's 'token' field.";
+            writer.write(mapper.writeValueAsString(denied));
+            writer.write("\n");
+            writer.flush();
             return;
         }
 
@@ -323,6 +351,18 @@ public class DaemonCommand implements Callable<Integer> {
 
         ObjectMapper mapper = new ObjectMapper();
 
+        String token;
+        try {
+            token = DaemonToken.read(DaemonToken.tokenFile(port));
+        } catch (IOException e) {
+            token = null;
+        }
+        if (token == null) {
+            LuCLI.error("No daemon token found at " + DaemonToken.tokenFile(port) + ".");
+            LuCLI.error("Start the daemon as the same user with the same LUCLI_HOME: lucli daemon --port " + port);
+            return 1;
+        }
+
         try (BufferedReader stdin = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
             String line;
             while (true) {
@@ -349,6 +389,7 @@ public class DaemonCommand implements Callable<Integer> {
                 DaemonRequest request = new DaemonRequest();
                 request.id = UUID.randomUUID().toString();
                 request.argv = argv;
+                request.token = token;
 
                 try (Socket sock = new Socket(InetAddress.getByName("127.0.0.1"), port)) {
                     BufferedWriter writer = new BufferedWriter(
@@ -401,6 +442,8 @@ public class DaemonCommand implements Callable<Integer> {
     public static class DaemonRequest {
         public String id;
         public String[] argv;
+        /** Session token from the daemon's token file. */
+        public String token;
     }
 
     public static class DaemonResponse {

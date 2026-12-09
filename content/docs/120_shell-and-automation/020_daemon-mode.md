@@ -18,6 +18,7 @@ lucli daemon --port 11000
 Notes:
 - In its default mode, the daemon speaks a simple JSON-over-TCP protocol (described below).
 - The daemon listens only on `127.0.0.1` (localhost).
+- On start it writes a request token to `~/.lucli/daemon/daemon-<port>.token` (under `LUCLI_HOME` if set), readable only by your user. Every request must include it (see below). The file is removed when the daemon stops, and a new token is created on every start.
 - It is single-threaded and handles **one request per TCP connection**.
 - It runs until you stop it with `Ctrl+C` or kill the process.
 
@@ -44,12 +45,15 @@ For editor configuration you normally point your LSP client at `127.0.0.1:<port>
 Each client connection sends exactly **one line of JSON** (UTF‑8) describing the command to run:
 
 ```json
-{"id":"1","argv":["modules","list"]}
+{"id":"1","token":"<contents of the token file>","argv":["modules","list"]}
 ```
 
 Fields:
 - `id` (string, optional) – Correlation ID that will be echoed back in the response.
+- `token` (string, required) – The contents of `~/.lucli/daemon/daemon-<port>.token`. Requests without the right token are answered with `exitCode` 1 and are not run.
 - `argv` (string array, required) – The arguments you would normally type after `lucli` on the command line.
+
+`lucli daemon --client --port <port>` reads the token file for you.
 
 The daemon executes the command through the normal Picocli pipeline and responds with a single JSON line:
 
@@ -70,7 +74,8 @@ You can talk to the daemon from the terminal using standard tools like `nc` (net
 
 ```bash
 # Send a single request to a daemon listening on port 10000
-printf '{"id":"1","argv":["server","list"]}\n' | nc 127.0.0.1 10000
+TOKEN=$(cat ~/.lucli/daemon/daemon-10000.token)
+printf '{"id":"1","token":"%s","argv":["server","list"]}\n' "$TOKEN" | nc 127.0.0.1 10000
 ```
 
 This will print a JSON response similar to:
@@ -92,7 +97,10 @@ lucli_daemon() {
   local json_argv
   json_argv=$(printf '"%s",' "$@" | sed 's/,$//')
 
-  printf '{"id":"shell","argv":[%s]}\n' "$json_argv" | nc 127.0.0.1 "$port"
+  local token
+  token=$(cat "${LUCLI_HOME:-$HOME/.lucli}/daemon/daemon-${port}.token")
+
+  printf '{"id":"shell","token":"%s","argv":[%s]}\n' "$token" "$json_argv" | nc 127.0.0.1 "$port"
 }
 ```
 
@@ -120,6 +128,9 @@ If you only run LuCLI occasionally from the terminal, the normal CLI (`lucli ...
 - **No response / connection refused**
   - Ensure the daemon is running: `ps aux | grep lucli` or re-run `lucli daemon`.
   - Verify the port: match `--port` with what your client uses.
+- **"Missing or invalid 'token'" responses**
+  - Send the current contents of `~/.lucli/daemon/daemon-<port>.token`; it changes every time the daemon starts.
+  - The client must run as the same user and with the same `LUCLI_HOME` as the daemon.
 - **"Invalid JSON request" errors**
   - Make sure you send a single valid JSON line ending with `\n`.
   - Verify that `argv` is a non-empty array of strings.
