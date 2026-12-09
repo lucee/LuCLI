@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
+import org.lucee.lucli.CommandExitException;
 import org.lucee.lucli.LuCLI;
 import org.lucee.lucli.StringOutput;
 import org.lucee.lucli.paths.LucliPaths;
@@ -67,18 +68,18 @@ public class ModulesInitCommandImpl implements Callable<Integer> {
             if (moduleName == null) {
                 System.err.println("Module name is required when running non-interactively.");
                 System.err.println("Usage: " + binaryName() + " module init <MODULE_NAME>");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
             if (moduleName.isEmpty()) {
                 System.err.println("Module name cannot be empty.");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
         }
         
         // Validate module name
         if (!isValidModuleName(moduleName)) {
             System.err.println("Invalid module name. Module names should contain only letters, numbers, hyphens, and underscores.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
         
         Path modulesDir = getModulesDirectory();
@@ -86,7 +87,7 @@ public class ModulesInitCommandImpl implements Callable<Integer> {
         
         if (Files.exists(moduleDir)) {
             System.err.println("Module '" + moduleName + "' already exists at: " + moduleDir);
-            System.exit(1);
+            throw new CommandExitException(1);
         }
         
         // Create module directory structure

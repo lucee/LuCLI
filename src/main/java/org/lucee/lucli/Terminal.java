@@ -199,6 +199,10 @@ public class Terminal {
             } catch (EndOfFileException e) {
                 // Ctrl-D / EOF: exit
                 break;
+            } catch (CommandExitException e) {
+                // A command failed and already printed its error; keep the session open.
+                terminal.writer().flush();
+                continue;
             } catch (Exception e) {
                 // Handle any other exception gracefully - don't exit the terminal
                 terminal.writer().println(EmojiSupport.process("❌ Error: " + e.getMessage()));
@@ -384,6 +388,8 @@ public class Terminal {
             ModuleCommand.executeModuleByName(moduleName, moduleArgs);
             syncRuntimeCwdFromTerminalState();
             return ""; // Output already written directly via systemOutput()
+        } catch (CommandExitException exit) {
+            return ""; // the module already printed its error
         } catch (Exception e) {
             return WindowsSupport.Symbols.ERROR() + " Error executing module '" + moduleName + "': " + e.getMessage();
         }

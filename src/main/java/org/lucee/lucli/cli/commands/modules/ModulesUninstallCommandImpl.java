@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.stream.Stream;
 
+import org.lucee.lucli.CommandExitException;
 import org.lucee.lucli.StringOutput;
 import org.lucee.lucli.paths.LucliPaths;
 
@@ -40,7 +41,7 @@ public class ModulesUninstallCommandImpl implements Callable<Integer> {
     private void uninstallModule() throws IOException {
         if (moduleName == null || moduleName.trim().isEmpty()) {
             System.err.println("Module name is required for uninstall command.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
 
         Path modulesDir = getModulesDirectory();
@@ -49,13 +50,12 @@ public class ModulesUninstallCommandImpl implements Callable<Integer> {
             moduleDir = LucliPaths.childOf(modulesDir, moduleName, "module");
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
-            System.exit(1);
-            return;
+            throw new CommandExitException(1);
         }
 
         if (!Files.exists(moduleDir)) {
             System.err.println("Module '" + moduleName + "' is not installed.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
 
         try (Stream<Path> walk = Files.walk(moduleDir)) {

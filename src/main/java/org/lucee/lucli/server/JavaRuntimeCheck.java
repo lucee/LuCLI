@@ -6,6 +6,8 @@ import java.nio.file.Paths;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.lucee.lucli.CommandExitException;
+
 /**
  * Preflight check for the Java runtime used by the child server process.
  *
@@ -47,7 +49,7 @@ public final class JavaRuntimeCheck {
         String error = findJavaRuntimeErrorInMap(childEnv, System.getProperty("os.name", ""));
         if (error != null) {
             System.err.println(error);
-            System.exit(1);
+            throw new CommandExitException(1);
         }
     }
 

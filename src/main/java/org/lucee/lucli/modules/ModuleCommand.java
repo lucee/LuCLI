@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.lucee.lucli.CommandExitException;
 import org.lucee.lucli.LuCLI;
 import org.lucee.lucli.LuceeScriptEngine;
 import org.lucee.lucli.StringOutput;
@@ -47,14 +48,12 @@ public static void executeModule(String[] args) {
                 // LIST has been migrated to ModulesListCommandImpl
                 System.err.println("ERROR: modules list should be handled by PicocLI ModulesListCommandImpl");
                 System.err.println("This code path should not be reached anymore.");
-                System.exit(1);
-                break;
+                throw new CommandExitException(1);
             case INIT:
                 // INIT has been migrated to ModulesInitCommandImpl
                 System.err.println("ERROR: modules init should be handled by PicocLI ModulesInitCommandImpl");
                 System.err.println("This code path should not be reached anymore.");
-                System.exit(1);
-                break;
+                throw new CommandExitException(1);
             case RUN:
                 runModule(options.moduleName, options.moduleArgs);
                 break;
@@ -69,7 +68,7 @@ public static void executeModule(String[] args) {
                 break;
             default:
                 System.err.println("Unknown module action. Use --help for available commands.");
-                System.exit(1);
+                throw new CommandExitException(1);
         }
         
     } catch (Exception e) {
@@ -78,7 +77,7 @@ public static void executeModule(String[] args) {
         if (LuCLI.verbose) {
             e.printStackTrace();
         }
-        System.exit(1);
+        throw new CommandExitException(1);
     }
 }
 
@@ -322,18 +321,18 @@ private static ObjectNode loadSettingsRoot(ObjectMapper mapper, Path settingsFil
             if (moduleName == null) {
                 System.err.println("Module name is required when running non-interactively.");
                 System.err.println("Usage: " + binaryName() + " module init <MODULE_NAME>");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
             if (moduleName.isEmpty()) {
                 System.err.println("Module name cannot be empty.");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
         }
         
         // Validate module name
         if (!isValidModuleName(moduleName)) {
             System.err.println("Invalid module name. Module names should contain only letters, numbers, hyphens, and underscores.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
         
         Path modulesDir = getModulesDirectory();
@@ -341,7 +340,7 @@ private static ObjectNode loadSettingsRoot(ObjectMapper mapper, Path settingsFil
         
         if (Files.exists(moduleDir)) {
             System.err.println("Module '" + moduleName + "' already exists at: " + moduleDir);
-            System.exit(1);
+            throw new CommandExitException(1);
         }
         
         // Create module directory structure
@@ -775,7 +774,7 @@ public static void installModule(String moduleName, String installName, String g
 
         if (requestedInstallName != null && !isValidModuleName(requestedInstallName)) {
             System.err.println("Invalid module install name '" + requestedInstallName + "'. Module names should contain only letters, numbers, hyphens, and underscores.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
         // Phase 1: require explicit URL
         if (gitUrl == null || gitUrl.trim().isEmpty()) {
@@ -793,7 +792,7 @@ public static void installModule(String moduleName, String installName, String g
                 } else {
                     System.err.println("modules install currently requires --url=<url> or a known repository entry for '" + requestedModuleName + "'.");
                 }
-                System.exit(1);
+                throw new CommandExitException(1);
             }
         }
 
@@ -811,7 +810,7 @@ public static void installModule(String moduleName, String installName, String g
         if (normalizedExplicitRef != null && refFromUrl != null && !normalizedExplicitRef.equals(refFromUrl)) {
             System.err.println("Conflicting refs provided via --ref and --url#ref.");
             System.err.println("Use only one ref value or make both values match.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
         String ref = normalizedExplicitRef != null ? normalizedExplicitRef : refFromUrl;
 
@@ -832,8 +831,7 @@ public static void installModule(String moduleName, String installName, String g
                     GitUrlValidator.validateRef(null, ref);
                 } catch (IllegalArgumentException e) {
                     System.err.println(e.getMessage());
-                    System.exit(1);
-                    return;
+                    throw new CommandExitException(1);
                 }
                 sourceDir = cloneWithGit(tempDir, baseUrl, ref);
             } else if (isGithubHttpsUrl(baseUrl)) {
@@ -841,8 +839,7 @@ public static void installModule(String moduleName, String installName, String g
                 sourceDir = installFromGithubArchive(tempDir, baseUrl, ref);
             } else {
                 System.err.println("git is not installed and the provided URL is not a supported archive or GitHub HTTPS URL.");
-                System.exit(1);
-                return; // keep compiler happy
+                throw new CommandExitException(1);
             }
 
             // Validate module structure (module.json + Module.cfc at repo root)
@@ -853,7 +850,7 @@ public static void installModule(String moduleName, String installName, String g
                 System.err.println("Downloaded repository does not appear to be a valid LuCLI module.");
                 System.err.println("Expected module.json and Module.cfc in the repository root"
                     + " (for a .zip: at the archive root or inside a single top-level folder).");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
 
             // Read module.json name (used for validation and as fallback name)
@@ -862,7 +859,7 @@ public static void installModule(String moduleName, String installName, String g
             JsonNode nameNode = root.get("name");
             if (nameNode == null || nameNode.asText().trim().isEmpty()) {
                 System.err.println("module.json is missing a 'name' field.");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
 
             String metadataName = nameNode.asText().trim();
@@ -874,15 +871,14 @@ public static void installModule(String moduleName, String installName, String g
             } else if (!metadataName.equals(requestedModuleName)) {
                 System.err.println("Module name mismatch: requested '" + requestedModuleName + "' but module.json.name is '" + metadataName + "'.");
                 System.err.println("Use --name <local-module-name> to install under a different local module name.");
-                System.exit(1);
-                return;
+                throw new CommandExitException(1);
             } else {
                 targetModuleName = requestedModuleName;
             }
 
             if (!isValidModuleName(targetModuleName)) {
                 System.err.println("Invalid module name '" + targetModuleName + "'. Module names should contain only letters, numbers, hyphens, and underscores.");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
 
             ModuleConfig sourceConfig = ModuleConfig.load(sourceDir);
@@ -899,7 +895,7 @@ public static void installModule(String moduleName, String installName, String g
             if (unmetRequirements != null) {
                 System.err.println(unmetRequirements);
                 System.err.println("Module was not installed.");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
 
             ensureModulePermissionsGranted(targetModuleName, sourceConfig, autoApprovePermissions);
@@ -911,7 +907,7 @@ public static void installModule(String moduleName, String installName, String g
             if (Files.exists(targetDir) && Files.isDirectory(targetDir.resolve(".git"))) {
                 System.err.println("Module '" + targetModuleName + "' appears to be a local Git working copy at: " + targetDir);
                 System.err.println("Refusing to overwrite a development module. Update it via git or remove the directory explicitly before reinstalling.");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
 
             // Handle existing module directory depending on --force
@@ -930,7 +926,7 @@ public static void installModule(String moduleName, String installName, String g
                 } else {
                     System.err.println("Module '" + targetModuleName + "' already exists at: " + targetDir);
                     System.err.println("Use --force to overwrite the existing module.");
-                    System.exit(1);
+                    throw new CommandExitException(1);
                 }
             }
 
@@ -1215,7 +1211,7 @@ public static void installModule(String moduleName, String installName, String g
     private static void uninstallModule(String moduleName) throws IOException {
         if (moduleName == null || moduleName.trim().isEmpty()) {
             System.err.println("Module name is required for uninstall command.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
 
         Path modulesDir = getModulesDirectory();
@@ -1224,13 +1220,12 @@ public static void installModule(String moduleName, String installName, String g
             moduleDir = LucliPaths.childOf(modulesDir, moduleName, "module");
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
-            System.exit(1);
-            return;
+            throw new CommandExitException(1);
         }
 
         if (!Files.exists(moduleDir)) {
             System.err.println("Module '" + moduleName + "' is not installed.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
 
         try (Stream<Path> walk = Files.walk(moduleDir)) {
@@ -1259,7 +1254,7 @@ public static void installModule(String moduleName, String installName, String g
     public static void updateModule(String moduleName, String gitUrl, String explicitRef, boolean force) throws Exception {
         if (moduleName == null || moduleName.trim().isEmpty()) {
             System.err.println("Module name is required for update command.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
 
         // Protect development modules (those with a .git directory) from being overwritten
@@ -1269,13 +1264,12 @@ public static void installModule(String moduleName, String installName, String g
             moduleDir = LucliPaths.childOf(modulesDir, moduleName, "module");
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
-            System.exit(1);
-            return;
+            throw new CommandExitException(1);
         }
         if (Files.isDirectory(moduleDir.resolve(".git"))) {
             System.err.println("Module '" + moduleName + "' is a Git working copy at: " + moduleDir);
             System.err.println("Please update it using git (e.g. git pull) instead of '" + binaryName() + " modules update'.");
-            System.exit(1);
+            throw new CommandExitException(1);
         }
 
         String effectiveUrl = gitUrl;
@@ -1286,7 +1280,7 @@ public static void installModule(String moduleName, String installName, String g
             if (source == null || source.repository == null || source.repository.trim().isEmpty()) {
                 System.err.println("No stored repository URL for module '" + moduleName + "'.");
                 System.err.println("Use: " + binaryName() + " modules update " + moduleName + " --url=<git-url>");
-                System.exit(1);
+                throw new CommandExitException(1);
             }
 
             effectiveUrl = source.repository;

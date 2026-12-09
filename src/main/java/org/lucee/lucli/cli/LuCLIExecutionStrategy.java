@@ -1,5 +1,6 @@
 package org.lucee.lucli.cli;
 
+import org.lucee.lucli.CommandExitException;
 import org.lucee.lucli.LuCLI;
 import org.lucee.lucli.Timer;
 
@@ -41,6 +42,9 @@ public class LuCLIExecutionStrategy implements IExecutionStrategy {
         
         try {
             return delegate.execute(parseResult);
+        } catch (CommandExitException exit) {
+            // A command ended with an exit code; only LuCLI.main may end the JVM.
+            return exit.getExitCode();
         } finally {
             if (LuCLI.timing) {
                 Timer.stop(commandName);
