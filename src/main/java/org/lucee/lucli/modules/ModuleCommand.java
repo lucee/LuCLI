@@ -851,7 +851,8 @@ public static void installModule(String moduleName, String installName, String g
 
             if (!Files.exists(moduleJson) || !Files.exists(moduleCfc)) {
                 System.err.println("Downloaded repository does not appear to be a valid LuCLI module.");
-                System.err.println("Expected module.json and Module.cfc in the repository root.");
+                System.err.println("Expected module.json and Module.cfc in the repository root"
+                    + " (for a .zip: at the archive root or inside a single top-level folder).");
                 System.exit(1);
             }
 
@@ -1105,7 +1106,7 @@ public static void installModule(String moduleName, String installName, String g
      * Install from a direct archive URL (zip/tar.gz) and return the repo root directory.
      * Currently supports .zip; .tar.gz/.tgz are reserved for future use.
      */
-    private static Path installFromArchiveUrl(Path tempDir, String archiveUrl) throws IOException {
+    static Path installFromArchiveUrl(Path tempDir, String archiveUrl) throws IOException {
         Path downloadDir = tempDir.resolve("download");
         Files.createDirectories(downloadDir);
 
@@ -1118,19 +1119,42 @@ public static void installModule(String moduleName, String installName, String g
             Files.createDirectories(extractDir);
             unzip(zipFile, extractDir);
 
-            // Most archives should either contain files directly or a single top-level dir
-            try (Stream<Path> children = Files.list(extractDir)) {
-                return children
-                    .filter(Files::isDirectory)
-                    .findFirst()
-                    .orElse(extractDir);
-            }
+            return resolveArchiveModuleRoot(extractDir);
         }
 
         // Other archive types (tar.gz) can be added later
         throw new IOException("Unsupported archive URL: " + archiveUrl + " (only .zip is currently supported)");
     }
     
+    /**
+     * Pick the module root inside an extracted archive.
+     *
+     * <ul>
+     *   <li>{@code module.json} at the archive root: the archive root (a "flat" zip,
+     *       which may also contain sub-folders such as {@code lib/}).</li>
+     *   <li>Exactly one top-level entry that is a directory (GitHub archive layout,
+     *       e.g. {@code repo-main/}): that directory. A macOS {@code __MACOSX}
+     *       metadata folder is ignored.</li>
+     *   <li>Anything else: the archive root, so the caller reports the expected layout.</li>
+     * </ul>
+     */
+    static Path resolveArchiveModuleRoot(Path extractDir) throws IOException {
+        if (Files.isRegularFile(extractDir.resolve("module.json"))) {
+            return extractDir;
+        }
+        java.util.List<Path> entries;
+        try (Stream<Path> children = Files.list(extractDir)) {
+            entries = children
+                .filter(p -> !"__MACOSX".equals(p.getFileName().toString()))
+                .limit(2)
+                .collect(java.util.stream.Collectors.toList());
+        }
+        if (entries.size() == 1 && Files.isDirectory(entries.get(0))) {
+            return entries.get(0);
+        }
+        return extractDir;
+    }
+
     /**
      * Install from a GitHub HTTPS URL by downloading a zip archive instead of using git.
      * When a ref is provided, tries tags first, then branches, since we cannot
