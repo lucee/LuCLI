@@ -69,7 +69,14 @@ public class ModulesRunCommandImpl implements Callable<Integer> {
         }
         
         Path modulesDir = getModulesDirectory();
-        Path moduleDir = modulesDir.resolve(moduleName);
+        Path moduleDir;
+        try {
+            moduleDir = LucliPaths.childOf(modulesDir, moduleName, "module");
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            System.exit(1);
+            return;
+        }
         
         if (!Files.exists(moduleDir)) {
             System.err.println("Module '" + moduleName + "' not found.");

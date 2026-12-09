@@ -41,6 +41,10 @@ public class ModuleHelpCommandImpl  implements Callable<Integer>{
             System.err.println("Module name is required.");
             return 1;
         }
+        if (!org.lucee.lucli.paths.LucliPaths.isSafeChildName(name)) {
+            System.err.println("Invalid module name '" + name + "'.");
+            return 1;
+        }
         Path moduleFile = ModuleCommand.getModulesDirectory().resolve(name).resolve("Module.cfc");
         if (!Files.isRegularFile(moduleFile)) {
             System.err.println("Module '" + name + "' not found.");

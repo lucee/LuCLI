@@ -374,7 +374,7 @@ public class ServerCommandHandler {
 
             Path serverInstanceDir = (destDirOverride != null)
                 ? destDirOverride.toAbsolutePath()
-                : serverManager.getServersDir().resolve(finalConfig.name);
+                : serverManager.serverDirFor(finalConfig.name);
 
             try {
                 org.lucee.lucli.server.runtime.CatalinaBaseConfigGenerator generator = new org.lucee.lucli.server.runtime.CatalinaBaseConfigGenerator();
@@ -431,7 +431,7 @@ public class ServerCommandHandler {
                     // Get the Lucee Express directory
                     Path luceeExpressDir = serverManager.ensureLuceeExpress(LuceeServerConfig.getLuceeVersion(finalConfig));
                     org.lucee.lucli.server.runtime.CatalinaBaseConfigGenerator tomcatGen = new org.lucee.lucli.server.runtime.CatalinaBaseConfigGenerator();
-                    Path serverInstanceDir = serverManager.getServersDir().resolve(finalConfig.name);
+                    Path serverInstanceDir = serverManager.serverDirFor(finalConfig.name);
 
                     if(includeSelection.includeLuceeConfig) {
                         result.append("\n📄 .CFConfig.json (effective, including existing file if present):\n");
@@ -1152,7 +1152,7 @@ public class ServerCommandHandler {
         LuceeServerConfig.applyLoadedEnvToProcessEnvironment(envPreview);
 
         // 2) LuCLI-added runtime variables
-        Path serverInstanceDir = serverManager.getServersDir().resolve(config.name);
+        Path serverInstanceDir = serverManager.serverDirFor(config.name);
         envPreview.put("CATALINA_HOME", "<lucee-express-dir>");
         envPreview.put("CATALINA_BASE", serverInstanceDir.toString());
 
@@ -1659,7 +1659,7 @@ public class ServerCommandHandler {
         result.append("   Lucee Version: ").append(LuceeServerConfig.getLuceeVersion(config)).append("\n");
 
         // Expected server directory for this configuration
-        Path serverDir = serverManager.getServersDir().resolve(config.name);
+        Path serverDir = serverManager.serverDirFor(config.name);
 
         // Shared summary (ports, webroot, server dir)
         appendServerSummary(result, config, projectDir, serverDir, null);

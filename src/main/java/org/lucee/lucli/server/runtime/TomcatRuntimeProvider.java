@@ -76,7 +76,7 @@ public final class TomcatRuntimeProvider implements RuntimeProvider {
         Path luceeJar = manager.ensureLuceeJar(luceeVersion, variant);
 
         // Create CATALINA_BASE (server instance directory)
-        Path serverInstanceDir = manager.getServersDir().resolve(config.name);
+        Path serverInstanceDir = manager.serverDirFor(config.name);
         if (Files.exists(serverInstanceDir) && forceReplace) {
             TomcatConfigSupport.deleteDirectoryRecursively(serverInstanceDir);
         }

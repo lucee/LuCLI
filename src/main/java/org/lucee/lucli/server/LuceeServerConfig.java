@@ -480,6 +480,7 @@ public class LuceeServerConfig {
         // Supports #env:VAR_NAME# and #env:VAR_NAME:-default# (preferred)
         // Bare #VAR_NAME# and ${VAR_NAME} are deprecated but still work
         substituteEnvironmentVariables(config);
+        validateServerName(config.name);
         
         // Resolve relative paths in envVars (e.g. "./distrocore") against the project directory
         // so that the server process receives absolute paths regardless of its working directory.
@@ -1256,6 +1257,17 @@ public class LuceeServerConfig {
      *   - "jvm.additionalArgs" (JVM resolves ${...} at runtime)
      * In these zones, only #env:VAR# / #secret:NAME# syntax is processed.
      */
+    /**
+     * Reject server names that cannot be used as a single directory below the
+     * LuCLI servers directory (e.g. {@code ../x}, absolute paths).
+     */
+    static void validateServerName(String name) {
+        if (name != null && !org.lucee.lucli.paths.LucliPaths.isSafeChildName(name)) {
+            throw new IllegalArgumentException("Invalid server name '" + name
+                + "' in lucee.json: a name must not be '.', '..' or contain path separators.");
+        }
+    }
+
     private static void substituteEnvironmentVariables(ServerConfig config) {
         // Lucee engine config block
         if (config.lucee != null) {
@@ -2791,6 +2803,7 @@ public class LuceeServerConfig {
             // by environment-specific overrides are realized.
             clearRealizedEnvVariables();
             substituteEnvironmentVariables(merged);
+            validateServerName(merged.name);
             if (projectDir != null) {
                 resolveRelativeEnvVarPaths(merged, projectDir);
             }

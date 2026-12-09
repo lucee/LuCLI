@@ -511,7 +511,7 @@ public class LuceeServerManager {
         System.out.println(portInfo.toString());
 
         // Create sandbox server instance directory under ~/.lucli/servers
-        Path serverInstanceDir = serversDir.resolve(config.name);
+        Path serverInstanceDir = serverDirFor(config.name);
         if (Files.exists(serverInstanceDir) && forceReplace) {
             deleteServerDirectory(serverInstanceDir);
         }
@@ -618,7 +618,7 @@ public class LuceeServerManager {
         config = portResult.updatedConfig;
 
         // Create sandbox server instance directory under ~/.lucli/servers
-        Path serverInstanceDir = serversDir.resolve(config.name);
+        Path serverInstanceDir = serverDirFor(config.name);
         if (Files.exists(serverInstanceDir) && forceReplace) {
             deleteServerDirectory(serverInstanceDir);
         }
@@ -756,7 +756,7 @@ public class LuceeServerManager {
             LuceeServerConfig.RuntimeConfig runtimeConfig = LuceeServerConfig.getEffectiveRuntime(config);
             
             // Check if server with this name already exists
-            Path existingServerDir = serversDir.resolve(config.name);
+            Path existingServerDir = serverDirFor(config.name);
             if (Files.exists(existingServerDir)) {
                 // Check if the existing server is running
                 boolean isRunning = isServerRunning(config.name);
@@ -794,7 +794,7 @@ public class LuceeServerManager {
             LuceeServerConfig.validateLuceeVersionSupportForRuntime(config, runtimeConfig.type);
             LuceeServerConfig.validateCfConfigSupport(config);
             RuntimeProvider provider = getRuntimeProvider(runtimeConfig.type);
-            Path expectedServerDir = serversDir.resolve(config.name);
+            Path expectedServerDir = serverDirFor(config.name);
             Files.createDirectories(expectedServerDir);
             writeConfigFileMarker(expectedServerDir, cfgFile);
             writeEnvironmentMarker(expectedServerDir, environment);
@@ -1932,6 +1932,9 @@ public class LuceeServerManager {
      * Check if a server with given name is currently running
      */
     private boolean isServerRunning(String serverName) {
+        if (!LucliPaths.isSafeChildName(serverName)) {
+            return false;
+        }
         Path serverDir = serversDir.resolve(serverName);
         ServerPidRecord pidRecord = readServerPidRecord(serverDir);
         if (pidRecord == null) {
@@ -1957,6 +1960,9 @@ public class LuceeServerManager {
      */
     public ServerInfo getServerInfoByName(String serverName) throws IOException {
         if (!Files.exists(serversDir)) {
+            return null;
+        }
+        if (!LucliPaths.isSafeChildName(serverName)) {
             return null;
         }
         
@@ -2055,10 +2061,25 @@ public class LuceeServerManager {
     }
     
     /**
+     * Server instance directory for a server name; rejects names that would
+     * resolve outside the servers directory.
+     */
+    public Path serverDirFor(String serverName) {
+        return LucliPaths.childOf(serversDir, serverName, "server");
+    }
+
+    private static String invalidServerNameMessage(String serverName) {
+        return "Invalid server name '" + serverName + "': a name must not be empty, '.', '..' or contain path separators.";
+    }
+
+    /**
      * Prune (remove) a specific server by name
      * Only removes stopped servers
      */
     public PruneResult pruneServerByName(String serverName) throws IOException {
+        if (!LucliPaths.isSafeChildName(serverName)) {
+            return new PruneResult(serverName, false, invalidServerNameMessage(serverName));
+        }
         ServerInfo serverInfo = getServerInfoByName(serverName);
         
         if (serverInfo == null) {
@@ -2079,6 +2100,9 @@ public class LuceeServerManager {
      * If the server is running, attempt to stop it first.
      */
     public PruneResult forcePruneServerByName(String serverName) throws IOException {
+        if (!LucliPaths.isSafeChildName(serverName)) {
+            return new PruneResult(serverName, false, invalidServerNameMessage(serverName));
+        }
         ServerInfo serverInfo = getServerInfoByName(serverName);
         if (serverInfo == null) {
             return new PruneResult(serverName, false, "Server not found");

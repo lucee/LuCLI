@@ -416,7 +416,7 @@ public class LuceeScriptEngine {
         
             // Ensure shared BaseModule.cfc in ~/.lucli/modules matches this LuCLI version
             ensureBaseModuleUpToDate();
-            Path moduleDir = ModuleCommand.getModulesDirectory().resolve(moduleName);
+            Path moduleDir = org.lucee.lucli.paths.LucliPaths.childOf(ModuleCommand.getModulesDirectory(), moduleName, "module");
             ModuleConfig moduleConfig = ModuleConfig.load(moduleDir);
             if (moduleConfig.getRequiresLucli() != null || moduleConfig.getRequiresLucee() != null) {
                 String unmet = ModuleRequirements.unmetMessage(moduleName, moduleConfig, LuCLI.getVersion(), () -> {
