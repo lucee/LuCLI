@@ -1,0 +1,1 @@
+**Fix: `PortConflictReportTest` No Longer Fails on High Ephemeral Ports:** The test now picks a free port of at most 64535, so the derived shutdown port (HTTP port + 1000) stays within the valid TCP port range. Before, an ephemeral port above that, which the OS can hand out for example on Windows, made the test fail with "port out of range". Test-only change.

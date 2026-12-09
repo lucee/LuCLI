@@ -36,10 +36,26 @@ class PortConflictReportTest {
         }
     }
 
+    /**
+     * Highest HTTP port whose derived shutdown port (HTTP port + 1000) is still a valid TCP port.
+     */
+    private static final int MAX_HTTP_PORT = 65535 - 1000;
+
+    /**
+     * Returns a free port that is at most {@link #MAX_HTTP_PORT}, so the derived shutdown port
+     * stays within the valid port range. The OS can hand out ephemeral ports above that
+     * (for example on Windows), which made this test fail with "port out of range".
+     */
     private static int freePort() throws Exception {
-        try (ServerSocket s = new ServerSocket(0)) {
-            return s.getLocalPort();
+        for (int attempt = 0; attempt < 50; attempt++) {
+            try (ServerSocket s = new ServerSocket(0)) {
+                int port = s.getLocalPort();
+                if (port <= MAX_HTTP_PORT) {
+                    return port;
+                }
+            }
         }
+        throw new IllegalStateException("Could not get a free port <= " + MAX_HTTP_PORT);
     }
 
     private static LuceeServerConfig.ServerConfig config(int httpPort) {
