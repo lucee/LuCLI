@@ -51,7 +51,8 @@ Semantics:
 - `lucli server lock` (no `--env`) locks the effective configuration for the default environment under the `_default` key.
 - `lucli server lock --env=prod` locks the effective configuration that would be used for `--env=prod`.
 - `--update` replaces an existing lock entry with a new snapshot from the current `lucee.json`.
-- When locking, any `${secret:NAME}` placeholders in `lucee.json`/CFConfig are **resolved once** and the resolved values are stored in the locked snapshot. This ensures future starts under that lock do not depend on being able to open the secret store at runtime.
+- Secret placeholders (`#secret:NAME#`, or the deprecated `${secret:NAME}`) are **not resolved** when locking. The snapshot keeps the placeholders, so no secret value is written to `lucee-lock.json`, which is usually committed to version control. `lucli server start` resolves them from the secret store each time, exactly like an unlocked start, so the secret store (and its passphrase, e.g. via `LUCLI_SECRETS_PASSPHRASE`) must be available when the server starts.
+- Lock files created with an older LuCLI version may contain resolved secret values. Run `lucli server lock --update` (per environment) to rewrite the snapshot with placeholders, and rotate any secret that was committed.
 
 If a lock is already active for that environment and you do **not** pass `--update`, LuCLI will print a helpful error explaining that the env is already locked and how to update or unlock it.
 
