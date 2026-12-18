@@ -2,8 +2,8 @@ name: CI
 
 # A push to main is verified by the Snapshot workflow (snapshot.yml), which calls this workflow before it publishes,
 # so main is not listed under push here (it would run the whole matrix twice per commit).
-# Snapshot calls this workflow with include_macos=false: macOS jobs still run on pull requests, but a GitHub
-# macOS runner shortage cannot turn the Snapshot run red or skip the publish and the version bump.
+# Snapshot and Release call this workflow with include_macos=false: macOS jobs still run on pull requests, but a GitHub
+# macOS runner shortage cannot turn the Snapshot or Release run red or skip the publish.
 on:
   push:
     branches: [ master, develop ]
@@ -14,9 +14,9 @@ on:
     inputs:
       include_macos:
         description: >
-          Run macOS jobs. The Snapshot workflow sets this to false so a missing
-          macOS runner cannot fail CI verification and skip the publish and the version bump.
-          Pull requests, Release, and a manual CI run keep the default (true).
+          Run macOS jobs. The Snapshot and Release workflows set this to false so a missing
+          macOS runner cannot fail CI verification and skip the publish.
+          Pull requests and a manual CI run keep the default (true).
         type: boolean
         required: false
         default: true
@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # include_macos is false only when Snapshot calls this workflow (toJSON avoids empty==false on pull_request).
+        # include_macos is false only when Snapshot or Release calls this workflow (toJSON avoids empty==false on pull_request).
         os: ${{ toJSON(inputs.include_macos) == 'false' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]') }}
         java: [21]
     

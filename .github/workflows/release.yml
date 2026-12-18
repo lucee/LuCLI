@@ -132,6 +132,10 @@ jobs:
     name: CI Verification
     needs: validate
     uses: ./.github/workflows/ci.yml
+    with:
+      # macOS still runs on pull requests. Omitting it here means a runner shortage cannot
+      # fail this reusable workflow, which would skip the release.
+      include_macos: false
     permissions:
       contents: read
       checks: write
