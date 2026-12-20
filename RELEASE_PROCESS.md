@@ -78,7 +78,7 @@ Repository (or organization) settings used by the workflows:
 | `LUCLI_R2_SNAPSHOT_PREFIX` | variable, optional | R2 prefix of the snapshots, default `lucli/snapshots/` |
 | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | secrets | Docker push |
 | `DOCKER_IMAGE` | variable, optional | Docker image, default `markdrew/lucli` |
-| `JRELEASER_GITHUB_TOKEN` (or `HOMEBREW_TAP_TOKEN`) | secret | GitHub Release; must also be able to write to the Homebrew tap and Scoop bucket repositories |
+| `JRELEASER_GITHUB_TOKEN` (or `HOMEBREW_TAP_TOKEN`) | secret | Fallback token for the Homebrew tap and Scoop bucket repositories (a final only). The GitHub Release itself is published with `GITHUB_TOKEN` |
 | `JRELEASER_HOMEBREW_GITHUB_TOKEN`, `JRELEASER_SCOOP_GITHUB_TOKEN` | secrets, optional | separate tokens for the tap and the bucket |
 | `HOMEBREW_TAP_OWNER`, `HOMEBREW_TAP_REPO` | variables, optional | Homebrew tap, default `cybersonic/homebrew-tap` |
 | `SCOOP_BUCKET_OWNER`, `SCOOP_BUCKET_REPO` | variables, optional | Scoop bucket, default `cybersonic/scoop-bucket` |
