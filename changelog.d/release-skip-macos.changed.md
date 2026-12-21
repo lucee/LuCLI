@@ -1,1 +1,0 @@
-**Change: Releases No Longer Depend on macOS Runners:** The `Release` workflow calls CI with `include_macos: false`, the same as `Snapshot`, so a GitHub macOS runner shortage cannot fail CI verification and skip a release. macOS jobs still run on pull requests.
