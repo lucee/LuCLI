@@ -225,6 +225,18 @@ jobs:
             ${{ env.DOCKER_IMAGE }}:${{ steps.version.outputs.VERSION }}
             ${{ env.DOCKER_IMAGE }}:snapshot
 
+      # ask download.lucee.org to regenerate its index right away (lucli.json), the hourly run is the safety net
+      - name: Update download.lucee.org index
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.DOWNLOAD_INDEX_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::DOWNLOAD_INDEX_DISPATCH_TOKEN is not set, skipping the download.lucee.org index update"
+            exit 0
+          fi
+          gh api repos/lucee/lucee-data-provider/dispatches -f event_type=download-index -f "client_payload[reason]=${{ github.repository }} ${{ github.ref_name }}"
+
   # Commit the next build number. Runs only after everything was published, one at a time (same concurrency group).
   bump-version:
     name: Bump to the next SNAPSHOT

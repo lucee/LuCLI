@@ -263,6 +263,19 @@ jobs:
             ${{ env.DOCKER_IMAGE }}:${{ env.VERSION }}
             ${{ env.PRERELEASE != 'true' && format('{0}:latest', env.DOCKER_IMAGE) || '' }}
 
+      # ask download.lucee.org to regenerate its index right away (lucli.json), the hourly run is the safety net
+      - name: Update download.lucee.org index
+        if: inputs.dry_run != true
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.DOWNLOAD_INDEX_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::DOWNLOAD_INDEX_DISPATCH_TOKEN is not set, skipping the download.lucee.org index update"
+            exit 0
+          fi
+          gh api repos/lucee/lucee-data-provider/dispatches -f event_type=download-index -f "client_payload[reason]=${{ github.repository }} ${{ github.ref_name }}"
+
       - name: Commit the next development version to the branch of this run
         if: inputs.dry_run != true
         run: |
