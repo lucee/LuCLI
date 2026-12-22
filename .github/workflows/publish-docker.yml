@@ -1,0 +1,161 @@
+name: Publish Docker image for existing release
+
+# Publishes the Docker image of a LuCLI version that is already released on GitHub, without cutting a new release.
+# Use it when the Release workflow published the GitHub Release but stopped before its Docker step, as happened for
+# v1.0.0 (Release run 50762184334 failed at the milestone update right after JReleaser uploaded the assets, so
+# markdrew/lucli:1.0.0 and :latest were never pushed).
+#
+# The image contains the exact released jar: the workflow checks out the tag v<version>, downloads the release asset
+# lucli.jar of the GitHub Release v<version> to target/lucli.jar (the file the Dockerfile copies) and checks it against
+# the release's checksums_sha256.txt. Nothing is rebuilt from source.
+# The build is the same as the Docker step of release.yml: same Dockerfile (from the tag), same platforms
+# (linux/amd64, linux/arm64, linux/arm64/v8), tags <DOCKER_IMAGE>:<version>, plus <DOCKER_IMAGE>:latest only when
+# push_latest is true and the release is a final (not a pre-release, not an RC).
+#
+# Inputs:
+#   version      1.0.0 or 1.0.0-RC1 (the GitHub Release v<version> must exist)
+#   push_latest  also tag :latest (default false; refused for an RC or pre-release)
+#   dry_run      build without pushing (default true)
+# A push runs only from main.
+#
+# Repository settings: secrets DOCKERHUB_USERNAME, DOCKERHUB_TOKEN; variable DOCKER_IMAGE (default markdrew/lucli).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Released version, for example 1.0.0 or 1.0.0-RC1 (without the leading v)'
+        required: true
+        type: string
+      push_latest:
+        description: 'Also tag and push <DOCKER_IMAGE>:latest (final releases only)'
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Dry run: build the image without logging in or pushing'
+        required: false
+        type: boolean
+        default: true
+
+# one publishing run at a time, shared with the Snapshot and Release workflows
+concurrency:
+  group: lucli-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish-docker:
+    name: Docker image ${{ inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DOCKER_IMAGE: ${{ vars.DOCKER_IMAGE || 'markdrew/lucli' }}
+    steps:
+      - name: Check the version and the GitHub release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          PUSH_LATEST: ${{ inputs.push_latest }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          VERSION="${INPUT_VERSION#v}"
+          if [[ "${VERSION^^}" == *SNAPSHOT* ]]; then
+            echo "::error::[${INPUT_VERSION}] is a SNAPSHOT version; snapshots are published by the Snapshot workflow, not from a GitHub Release"; exit 1
+          fi
+          if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            PRERELEASE_VERSION=false
+          elif [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-RC[1-9][0-9]*$ ]]; then
+            PRERELEASE_VERSION=true
+          else
+            echo "::error::[${INPUT_VERSION}] is not a release version (X.Y.Z or X.Y.Z-RC<n>)"; exit 1
+          fi
+          if [[ "$DRY_RUN" != "true" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::A Docker push runs from main (this run is on ${GITHUB_REF}); use dry_run to test another branch"; exit 1
+          fi
+          if ! RELEASE="$(gh release view "v${VERSION}" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName 2>/dev/null)"; then
+            echo "::error::There is no GitHub Release v${VERSION} in ${GITHUB_REPOSITORY}"; exit 1
+          fi
+          if [[ "$(jq -r .isDraft <<< "$RELEASE")" == "true" ]]; then
+            echo "::error::GitHub Release v${VERSION} is still a draft"; exit 1
+          fi
+          PRERELEASE="$PRERELEASE_VERSION"
+          if [[ "$(jq -r .isPrerelease <<< "$RELEASE")" == "true" ]]; then PRERELEASE=true; fi
+          if [[ "$PUSH_LATEST" == "true" && "$PRERELEASE" == "true" ]]; then
+            echo "::error::push_latest is not allowed for the pre-release v${VERSION}; an RC never gets the latest tag"; exit 1
+          fi
+          TAG_LATEST=false
+          if [[ "$PUSH_LATEST" == "true" ]]; then TAG_LATEST=true; fi
+          echo "Release v${VERSION} found (pre-release: ${PRERELEASE}), latest tag: ${TAG_LATEST}, dry run: ${DRY_RUN}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag_latest=${TAG_LATEST}" >> "$GITHUB_OUTPUT"
+
+      # the Dockerfile and .dockerignore of the released tag, so the image is built the way the release would have built it
+      - name: Check out the release tag
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/v${{ steps.check.outputs.version }}
+
+      - name: Download the released lucli.jar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p target
+          gh release download "v${VERSION}" --repo "$GITHUB_REPOSITORY" --pattern lucli.jar --pattern checksums_sha256.txt --dir target --clobber
+          EXPECTED="$(awk '$2 == "lucli.jar" || $2 == "*lucli.jar" {print $1}' target/checksums_sha256.txt)"
+          ACTUAL="$(sha256sum target/lucli.jar | awk '{print $1}')"
+          if [[ -z "$EXPECTED" ]]; then
+            echo "::error::checksums_sha256.txt of v${VERSION} has no entry for lucli.jar"; exit 1
+          fi
+          if [[ "$EXPECTED" != "$ACTUAL" ]]; then
+            echo "::error::target/lucli.jar (sha256 ${ACTUAL}) does not match checksums_sha256.txt of v${VERSION} (${EXPECTED})"; exit 1
+          fi
+          echo "target/lucli.jar is the released asset of v${VERSION} (sha256 ${ACTUAL})"
+          ls -l target
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to Docker Hub
+        if: inputs.dry_run != true
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # target/lucli.jar is the released asset downloaded above
+      - name: Build and push Docker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          push: ${{ inputs.dry_run != true }}
+          platforms: |
+            linux/amd64
+            linux/arm64
+            linux/arm64/v8
+          tags: |
+            ${{ env.DOCKER_IMAGE }}:${{ steps.check.outputs.version }}
+            ${{ steps.check.outputs.tag_latest == 'true' && format('{0}:latest', env.DOCKER_IMAGE) || '' }}
+
+      - name: Summary
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          TAG_LATEST: ${{ steps.check.outputs.tag_latest }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          {
+            echo "### Docker image for v${VERSION}"
+            echo
+            if [[ "$DRY_RUN" == "true" ]]; then echo "Dry run: built, nothing pushed."; else echo "Pushed:"; fi
+            echo "- \`${DOCKER_IMAGE}:${VERSION}\`"
+            if [[ "$TAG_LATEST" == "true" ]]; then echo "- \`${DOCKER_IMAGE}:latest\`"; fi
+            echo
+            echo "Built from the released \`lucli.jar\` asset of GitHub Release v${VERSION} and the Dockerfile of tag v${VERSION}."
+          } >> "$GITHUB_STEP_SUMMARY"

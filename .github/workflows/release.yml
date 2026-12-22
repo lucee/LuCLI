@@ -149,6 +149,10 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: write
+      # JReleaser closes the GitHub milestone named after the tag (vX.Y.Z) after it publishes the release;
+      # updating a milestone needs issues: write, without it the 1.0.0 release failed with HTTP 403
+      # ("Resource not accessible by integration") after the release assets were uploaded.
+      issues: write
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       BASE_VERSION: ${{ needs.validate.outputs.base_version }}
