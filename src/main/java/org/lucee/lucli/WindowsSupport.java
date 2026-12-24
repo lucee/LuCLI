@@ -16,9 +16,16 @@ public class WindowsSupport {
      */
     public static boolean supportsEmojis() {
         if (IS_WINDOWS) {
-            String normalizedCharset = Charset.defaultCharset().name().replace("-", "").toLowerCase(java.util.Locale.ROOT);
-            if (!"utf8".equals(normalizedCharset)) {
+            if (!isUtf8(Charset.defaultCharset().name())) {
                 return false;
+            }
+            // Since Java 18 the default charset is UTF-8 even when the console is not,
+            // so also check the encodings Java uses for stdout/stderr (Java 19+; null before).
+            for (String property : new String[] { "stdout.encoding", "stderr.encoding" }) {
+                String encoding = System.getProperty(property);
+                if (encoding != null && !isUtf8(encoding)) {
+                    return false;
+                }
             }
         }
         // Windows Terminal and newer PowerShell versions support emojis
@@ -94,6 +101,16 @@ public class WindowsSupport {
         
         // Non-Windows systems generally support emojis
         return true;
+    }
+
+    /**
+     * True if the given charset name is UTF-8 (accepts "UTF-8", "utf8", "UTF8").
+     */
+    static boolean isUtf8(String charsetName) {
+        if (charsetName == null) {
+            return false;
+        }
+        return "utf8".equals(charsetName.replace("-", "").toLowerCase(java.util.Locale.ROOT));
     }
     
     /**

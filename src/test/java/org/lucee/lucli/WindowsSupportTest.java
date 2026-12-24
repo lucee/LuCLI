@@ -1,6 +1,8 @@
 package org.lucee.lucli;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,6 +22,52 @@ class WindowsSupportTest {
         boolean result = WindowsSupport.supportsEmojis();
         // Result depends on current environment, but should not throw
         assertNotNull(result);
+    }
+
+    @Test
+    void testIsUtf8() {
+        assertTrue(WindowsSupport.isUtf8("UTF-8"));
+        assertTrue(WindowsSupport.isUtf8("utf8"));
+        assertFalse(WindowsSupport.isUtf8("Cp1252"));
+        assertFalse(WindowsSupport.isUtf8("Cp437"));
+        assertFalse(WindowsSupport.isUtf8(null));
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void testSupportsEmojisFalseWhenStdoutIsNotUtf8OnWindows() {
+        assertSupportsEmojisFalseWith("Cp1252", "UTF-8");
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void testSupportsEmojisFalseWhenStderrIsNotUtf8OnWindows() {
+        assertSupportsEmojisFalseWith("UTF-8", "Cp437");
+    }
+
+    /**
+     * Sets both encodings so only the non-UTF-8 one can make supportsEmojis() false,
+     * whatever encodings the test JVM itself started with.
+     */
+    private void assertSupportsEmojisFalseWith(String stdoutEncoding, String stderrEncoding) {
+        String originalStdout = System.getProperty("stdout.encoding");
+        String originalStderr = System.getProperty("stderr.encoding");
+        try {
+            System.setProperty("stdout.encoding", stdoutEncoding);
+            System.setProperty("stderr.encoding", stderrEncoding);
+            assertFalse(WindowsSupport.supportsEmojis());
+        } finally {
+            restoreProperty("stdout.encoding", originalStdout);
+            restoreProperty("stderr.encoding", originalStderr);
+        }
+    }
+
+    private void restoreProperty(String property, String value) {
+        if (value == null) {
+            System.clearProperty(property);
+        } else {
+            System.setProperty(property, value);
+        }
     }
 
     // ============================================
@@ -280,14 +328,21 @@ class WindowsSupportTest {
     void testConsistencyBetweenMethods() {
         // If supportsEmojis is true, symbols should be emojis
         boolean supportsEmojis = WindowsSupport.supportsEmojis();
-        String successSymbol =  WindowsSupport.Symbols.SUCCESS();  // Use method, not deprecated field
-        
-        if (supportsEmojis) {
-            // Should contain emoji character
-            assertTrue(successSymbol.contains("✅") || successSymbol.equals("[OK]"));
-        } else {
-            // Should be text fallback
-            assertEquals("[OK]", successSymbol);
+        // Sync the emoji state as Settings does, so the result does not depend on test order
+        boolean originalEnabled = EmojiSupport.isEnabled();
+        EmojiSupport.setEnabled(supportsEmojis);
+        try {
+            String successSymbol =  WindowsSupport.Symbols.SUCCESS();  // Use method, not deprecated field
+
+            if (supportsEmojis) {
+                // Should contain emoji character
+                assertTrue(successSymbol.contains("✅") || successSymbol.equals("[OK]"));
+            } else {
+                // Should be text fallback
+                assertEquals("[OK]", successSymbol);
+            }
+        } finally {
+            EmojiSupport.setEnabled(originalEnabled);
         }
     }
 

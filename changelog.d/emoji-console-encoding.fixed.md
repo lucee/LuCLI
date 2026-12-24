@@ -1,0 +1,1 @@
+**Fix: Emojis No Longer Print as `?` on Windows Consoles That Cannot Show Them:** On Windows, LuCLI now also checks the console output encoding before showing emojis. Consoles that do not use UTF-8 (for example Windows PowerShell with the default code page) get text markers such as `[ERROR]` instead of `?`.
