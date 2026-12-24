@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -1789,7 +1790,87 @@ public class LuceeServerManager {
             return catalinaPid;
         }
 
+        // Windows: catalina.bat ignores CATALINA_PID, so catalina.pid is never written and
+        // server.pid keeps the PID of the launcher, which has already exited. Find the real
+        // Tomcat JVM by the -Dcatalina.base=<serverDir> on its command line.
+        if (expectedPid > 0 && isWindowsPlatform()) {
+            Long tomcatPid = findWindowsTomcatPid(serverDir);
+            if (tomcatPid != null && isProcessRunning(tomcatPid.longValue(), serverDir)) {
+                if (port > 0) {
+                    refreshServerPid(serverDir, tomcatPid.longValue(), port);
+                }
+                return tomcatPid;
+            }
+        }
+
         return null;
+    }
+
+    /** Windows only: PID of the java.exe/javaw.exe started with -Dcatalina.base=serverDir, or null. */
+    private Long findWindowsTomcatPid(Path serverDir) {
+        // ProcessHandle.Info has no arguments on Windows, so read command lines via CIM.
+        // No double quotes in the script, so Windows argument quoting leaves it unchanged.
+        String output = runCommandWithTimeout(List.of("powershell", "-NoProfile", "-NonInteractive", "-Command",
+                "Get-CimInstance Win32_Process -Filter 'Name=''java.exe'' OR Name=''javaw.exe''' "
+                        + "| ForEach-Object { [string]$_.ProcessId + [char]9 + $_.CommandLine }"), 15);
+        return findPidByCatalinaBase(output, serverDir);
+    }
+
+    /**
+     * Parse "PID&lt;TAB&gt;CommandLine" lines and return the PID whose command line has
+     * -Dcatalina.base=serverDir (quoted or not, any case, either slash style). The value must
+     * end there, so ".../servers/LuCLI" does not match ".../servers/LuCLI2".
+     */
+    static Long findPidByCatalinaBase(String output, Path serverDir) {
+        if (output == null || serverDir == null) {
+            return null;
+        }
+        String needle = "-dcatalina.base=" + normalizeForMatch(serverDir.toAbsolutePath().normalize().toString()) + " ";
+        for (String line : output.split("\\R")) {
+            int tab = line.indexOf('\t');
+            if (tab > 0 && (normalizeForMatch(line.substring(tab + 1)) + " ").contains(needle)) {
+                try {
+                    return Long.parseLong(line.substring(0, tab).trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String normalizeForMatch(String s) {
+        return s.replace("\"", "").replace('/', '\\').toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Run a helper command and return its output, or null if it fails or exceeds the timeout.
+     * Output is read on another thread so a hung command cannot block past the timeout.
+     */
+    private static String runCommandWithTimeout(List<String> command, long timeoutSeconds) {
+        Process process = null;
+        try {
+            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            process.getOutputStream().close();
+            Process started = process;
+            java.util.concurrent.CompletableFuture<String> output =
+                    java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                        try {
+                            return new String(started.getInputStream().readAllBytes());
+                        } catch (IOException e) {
+                            return null;
+                        }
+                    });
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                return null;
+            }
+            return output.get(timeoutSeconds, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            if (process != null) {
+                process.destroyForcibly();
+            }
+            return null;
+        }
     }
 
     private void refreshServerPid(Path serverDir, long pid, int port) {

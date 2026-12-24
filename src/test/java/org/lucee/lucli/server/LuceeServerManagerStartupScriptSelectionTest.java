@@ -2,6 +2,7 @@ package org.lucee.lucli.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -93,6 +94,24 @@ class LuceeServerManagerStartupScriptSelectionTest {
 
         List<String> command = LuceeServerManager.buildTomcatLaunchCommand(scriptPath, true, true);
         assertEquals(List.of("cmd", "/c", scriptPath.toString(), "run"), command);
+    }
+
+    @Test
+    void findPidByCatalinaBase_matchesOnlyThisServerDir() {
+        Path serverDir = tempDir.resolve("servers").resolve("LuCLI");
+        String dir = serverDir.toAbsolutePath().toString();
+        String output = String.join("\r\n",
+                "1111\tjava.exe -Dcatalina.base=\"" + dir + "2\" org.apache.catalina.startup.Bootstrap start",
+                "2222\tjava.exe -jar other.jar",
+                "3333\tjava.exe -Dcatalina.base=\"" + dir + "\" -Dcatalina.home=\"C:\\x\" org.apache.catalina.startup.Bootstrap start",
+                "",
+                "garbage line");
+
+        assertEquals(Long.valueOf(3333), LuceeServerManager.findPidByCatalinaBase(output, serverDir));
+        assertEquals(Long.valueOf(4444), LuceeServerManager.findPidByCatalinaBase(
+                "4444\tjava.exe -Dcatalina.base=" + dir.toUpperCase() + " start", serverDir));
+        assertNull(LuceeServerManager.findPidByCatalinaBase(output, tempDir.resolve("servers").resolve("Other")));
+        assertNull(LuceeServerManager.findPidByCatalinaBase(null, serverDir));
     }
 
     @Test
