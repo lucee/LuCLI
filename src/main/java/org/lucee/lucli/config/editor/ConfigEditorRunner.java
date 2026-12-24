@@ -1,5 +1,6 @@
 package org.lucee.lucli.config.editor;
 
+import org.lucee.lucli.EmojiSupport;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,7 +23,7 @@ public class ConfigEditorRunner {
 
     public void run(Path projectDir, Path configFile, String environment) throws IOException {
         if (!Files.exists(configFile)) {
-            System.err.println("❌ Config file not found: " + configFile.toAbsolutePath());
+            System.err.println(EmojiSupport.process("❌ Config file not found: " + configFile.toAbsolutePath()));
             return;
         }
 
@@ -34,7 +35,7 @@ public class ConfigEditorRunner {
             try {
                 effectiveConfig = LuceeServerConfig.applyEnvironment(baseConfig, environment.trim());
             } catch (IllegalArgumentException ex) {
-                System.err.println("❌ " + ex.getMessage());
+                System.err.println(EmojiSupport.process("❌ " + ex.getMessage()));
                 return;
             }
         }
@@ -60,7 +61,7 @@ public class ConfigEditorRunner {
                 return MAPPER.readTree(schemaPath.toFile());
             }
         } catch (IOException e) {
-            System.err.println("⚠️ Failed to load schema from " + schemaPath + ": " + e.getMessage());
+            System.err.println(EmojiSupport.process("⚠️ Failed to load schema from " + schemaPath + ": " + e.getMessage()));
         }
         return null;
     }

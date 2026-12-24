@@ -61,4 +61,12 @@ class EmojiSupportTest {
         String result = EmojiSupport.process("Flag: 🇺🇸");
         assertTrue(result.equals("Flag: [EMOJI]"));
     }
+
+    @Test
+    void cliOutputIcons_shouldUseNamedFallbacks() {
+        EmojiSupport.setEnabled(false);
+        assertEquals("[SEARCH] Monitoring server", EmojiSupport.process("🔍 Monitoring server"));
+        assertEquals("[OK] Saved", EmojiSupport.process("✔ Saved"));
+        assertEquals("[DOWNLOAD] Downloading", EmojiSupport.process("📥 Downloading"));
+    }
 }

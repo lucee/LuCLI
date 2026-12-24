@@ -1,5 +1,7 @@
 package org.lucee.lucli.cli.commands;
 
+import org.lucee.lucli.EmojiSupport;
+
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ParentCommand;
@@ -72,7 +74,7 @@ public class ServerMonitorCommandImpl implements Callable<Integer> {
 
         // If result is not null, it means an error occurred
         if (result != null) {
-            System.err.println(result);
+            System.err.println(EmojiSupport.process(result));
             return 1;
         }
 

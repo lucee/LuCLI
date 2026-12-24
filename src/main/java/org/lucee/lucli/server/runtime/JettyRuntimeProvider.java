@@ -1,5 +1,6 @@
 package org.lucee.lucli.server.runtime;
 
+import org.lucee.lucli.EmojiSupport;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -209,7 +210,7 @@ public final class JettyRuntimeProvider implements RuntimeProvider {
 
             int exitCode = process.waitFor();
             if (exitCode != 0) {
-                System.out.println("⚠️  Warning: Could not detect Jetty version (exit code " + exitCode + ")");
+                System.out.println(EmojiSupport.process("⚠️  Warning: Could not detect Jetty version (exit code " + exitCode + ")"));
                 return 0;
             }
 
@@ -235,10 +236,10 @@ public final class JettyRuntimeProvider implements RuntimeProvider {
                 return majorVersion;
             }
 
-            System.out.println("⚠️  Warning: Could not parse Jetty version from output");
+            System.out.println(EmojiSupport.process("⚠️  Warning: Could not parse Jetty version from output"));
             return 0;
         } catch (Exception e) {
-            System.out.println("⚠️  Warning: Could not detect Jetty version: " + e.getMessage());
+            System.out.println(EmojiSupport.process("⚠️  Warning: Could not detect Jetty version: " + e.getMessage()));
             return 0;
         }
     }
@@ -253,7 +254,7 @@ public final class JettyRuntimeProvider implements RuntimeProvider {
      */
     private void validateLuceeJettyCompatibility(String luceeVersion, int jettyMajorVersion) {
         if (jettyMajorVersion == 0) {
-            System.out.println("⚠️  Skipping Lucee/Jetty compatibility check (version unknown)");
+            System.out.println(EmojiSupport.process("⚠️  Skipping Lucee/Jetty compatibility check (version unknown)"));
             return;
         }
 
@@ -290,7 +291,7 @@ public final class JettyRuntimeProvider implements RuntimeProvider {
                     "     Update lucee.json: \"lucee\": { \"version\": \"6.2.2.91\" }");
         }
 
-        System.out.println("✓ Lucee " + luceeMajorVersion + ".x is compatible with Jetty " + jettyMajorVersion + ".x");
+        System.out.println(EmojiSupport.process("✓ Lucee " + luceeMajorVersion + ".x is compatible with Jetty " + jettyMajorVersion + ".x"));
     }
 
     /**

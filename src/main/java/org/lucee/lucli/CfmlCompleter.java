@@ -111,17 +111,17 @@ public class CfmlCompleter {
                     cacheInitialized = true;
                     
                     if (LuCLI.verbose) {
-                        System.out.println("✅ Cached " + allFunctions.size() + " CFML functions for tab completion");
+                        System.out.println(EmojiSupport.process("✅ Cached " + allFunctions.size() + " CFML functions for tab completion"));
                     }
                 } else {
-                    System.err.println("⚠️ CFML Function list error: " + functionListStr);
+                    System.err.println(EmojiSupport.process("⚠️ CFML Function list error: " + functionListStr));
                     functionCache.put("all", new HashSet<>());
                     cacheInitialized = true;
                 }
             }
             
         } catch (Exception e) {
-            System.err.println("⚠️ Warning: Could not initialize CFML function cache: " + e.getMessage());
+            System.err.println(EmojiSupport.process("⚠️ Warning: Could not initialize CFML function cache: " + e.getMessage()));
             // Create empty cache to prevent repeated attempts
             functionCache.put("all", new HashSet<>());
             cacheInitialized = true;

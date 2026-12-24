@@ -580,6 +580,14 @@ public class LuCLI implements Callable<Integer> {
             System.getProperty("lucli.binary.name", "lucli")
         );
 
+        // Load settings once so the showEmojis preference applies to all output,
+        // not only to commands that happen to create a Settings instance.
+        try {
+            new Settings();
+        } catch (Exception e) {
+            debug("Could not load settings for emoji preference: " + e.getMessage());
+        }
+
         int exitCode = executeInProcess(args);
         System.exit(exitCode);
     }
@@ -929,7 +937,7 @@ public class LuCLI implements Callable<Integer> {
      */
     public static void verbose(String message) {
         if (verbose) {
-            System.out.println(message);
+            System.out.println(EmojiSupport.process(message));
         }
     }
     
@@ -940,7 +948,7 @@ public class LuCLI implements Callable<Integer> {
      */
     public static void verbose(String format, Object... args) {
         if (verbose) {
-            System.out.println(String.format(format, args));
+            System.out.println(EmojiSupport.process(String.format(format, args)));
         }
     }
     
@@ -991,7 +999,7 @@ public class LuCLI implements Callable<Integer> {
      * @param message The message to print
      */
     public static void info(String message) {
-        System.out.println(message);
+        System.out.println(EmojiSupport.process(message));
     }
     
     /**
@@ -999,7 +1007,7 @@ public class LuCLI implements Callable<Integer> {
      * @param message The error message
      */
     public static void error(String message) {
-        System.err.println(message);
+        System.err.println(EmojiSupport.process(message));
     }
     
     // ====================
@@ -1735,7 +1743,7 @@ public class LuCLI implements Callable<Integer> {
                         debugStack(e);
                     }
                 } else {
-                    System.out.println(assertOutput);
+                    System.out.println(EmojiSupport.process(assertOutput));
                 }
                 continue;
             }

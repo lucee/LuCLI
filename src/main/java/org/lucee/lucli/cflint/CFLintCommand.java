@@ -1,5 +1,6 @@
 package org.lucee.lucli.cflint;
 
+import org.lucee.lucli.EmojiSupport;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringWriter;
@@ -66,17 +67,17 @@ public class CFLintCommand {
      * Handle status command - show CFLint availability
      */
     private boolean handleStatus() {
-        System.out.println("🔍 CFLint Status for LuCLI");
+        System.out.println(EmojiSupport.process("🔍 CFLint Status for LuCLI"));
         System.out.println("═".repeat(50));
         System.out.println(CFLintDownloader.getCFLintStatus());
         System.out.println();
-        System.out.println("📁 CFLint directory: " + CFLintDownloader.getCFLintLibsDir());
-        System.out.println("📄 Expected JAR path: " + CFLintDownloader.getCFLintJarPath());
+        System.out.println(EmojiSupport.process("📁 CFLint directory: " + CFLintDownloader.getCFLintLibsDir()));
+        System.out.println(EmojiSupport.process("📄 Expected JAR path: " + CFLintDownloader.getCFLintJarPath()));
         
         if (CFLintDownloader.isCFLintLoaded()) {
-            System.out.println("✅ CFLint is currently loaded in memory");
+            System.out.println(EmojiSupport.process("✅ CFLint is currently loaded in memory"));
         } else {
-            System.out.println("⏹️ CFLint is not currently loaded");
+            System.out.println(EmojiSupport.process("⏹️ CFLint is not currently loaded"));
         }
         
         return true;
@@ -187,8 +188,8 @@ public class CFLintCommand {
             }
             return true;
         } catch (Exception e) {
-            System.err.println("❌ Error downloading or loading CFLint: " + e.getMessage());
-            System.err.println("💡 Try running 'lucli lint status' to check CFLint availability");
+            System.err.println(EmojiSupport.process("❌ Error downloading or loading CFLint: " + e.getMessage()));
+            System.err.println(EmojiSupport.process("💡 Try running 'lucli lint status' to check CFLint availability"));
             return false;
         }
     }
@@ -313,11 +314,11 @@ public class CFLintCommand {
             Integer totalIssues = (Integer) sizeMethod.invoke(issuesList);
             
             if (totalIssues == 0) {
-                System.out.println("✅ No linting issues found!");
+                System.out.println(EmojiSupport.process("✅ No linting issues found!"));
                 return;
             }
             
-            System.out.println("\n🔍 CFLint Analysis Results:");
+            System.out.println(EmojiSupport.process("\n🔍 CFLint Analysis Results:"));
             System.out.println("═".repeat(50));
             
             // Get iterator for issues
@@ -355,12 +356,12 @@ public class CFLintCommand {
                 }
             } catch (Exception e) {
                 // Fallback if we can't iterate through issues
-                System.out.println("💡 Found " + totalIssues + " issues. Run with --format json for details.");
+                System.out.println(EmojiSupport.process("💡 Found " + totalIssues + " issues. Run with --format json for details."));
             }
             
             // Summary
             System.out.println("═".repeat(50));
-            System.out.printf("📊 Total issues found: %d\n", totalIssues);
+            System.out.print(EmojiSupport.process(String.format("📊 Total issues found: %d\n", totalIssues)));
         } catch (Exception e) {
             System.err.println("Error processing results: " + e.getMessage());
         }
@@ -602,14 +603,14 @@ public class CFLintCommand {
             Path configPath = Paths.get(".cflintrc");
             
             if (Files.exists(configPath)) {
-                System.out.println("⚠️  .cflintrc already exists. Use --force to overwrite.");
+                System.out.println(EmojiSupport.process("⚠️  .cflintrc already exists. Use --force to overwrite."));
                 return true;
             }
             
             String defaultConfig = StringOutput.loadText("/text/cflint-default-config.json");
             
             Files.write(configPath, defaultConfig.getBytes());
-            System.out.println("✅ Created .cflintrc configuration file");
+            System.out.println(EmojiSupport.process("✅ Created .cflintrc configuration file"));
             return true;
             
         } catch (IOException e) {

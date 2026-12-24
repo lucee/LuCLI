@@ -177,6 +177,29 @@ public class EmojiSupport {
         EMOJI_FALLBACKS.put("🎭", "[MASK]");
         EMOJI_FALLBACKS.put("🛡️", "[SHIELD]");
         EMOJI_FALLBACKS.put("🔋", "[BAT]");
+
+        // CLI output icons
+        EMOJI_FALLBACKS.put("↪️", "->");
+        EMOJI_FALLBACKS.put("🏷️", "[TAG]");
+        EMOJI_FALLBACKS.put("✔", "[OK]");
+        EMOJI_FALLBACKS.put("🔍", "[SEARCH]");
+        EMOJI_FALLBACKS.put("🔐", "[LOCK]");
+        EMOJI_FALLBACKS.put("🔄", "[REFRESH]");
+        EMOJI_FALLBACKS.put("📥", "[DOWNLOAD]");
+        EMOJI_FALLBACKS.put("🛑", "[STOP]");
+        EMOJI_FALLBACKS.put("🚨", "[ALERT]");
+        EMOJI_FALLBACKS.put("🏃", "[RUN]");
+        EMOJI_FALLBACKS.put("🟢", "[UP]");
+        EMOJI_FALLBACKS.put("🔴", "[DOWN]");
+        EMOJI_FALLBACKS.put("📌", "[PIN]");
+        EMOJI_FALLBACKS.put("📍", "[PATH]");
+        EMOJI_FALLBACKS.put("📖", "[DOC]");
+        EMOJI_FALLBACKS.put("📏", "[SIZE]");
+        EMOJI_FALLBACKS.put("🧵", "[THREAD]");
+        EMOJI_FALLBACKS.put("👀", "[VIEW]");
+        EMOJI_FALLBACKS.put("👍", "[OK]");
+        EMOJI_FALLBACKS.put("🎉", "[DONE]");
+        EMOJI_FALLBACKS.put("❔", "[?]");
         rebuildSortedFallbackKeys();
     }
     

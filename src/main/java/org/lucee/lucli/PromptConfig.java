@@ -71,7 +71,7 @@ public class PromptConfig {
         
         try (InputStream inputStream = getClass().getResourceAsStream(resourcePath)) {
             if (inputStream == null) {
-                System.err.println("⚠️  Warning: Built-in prompt template " + name + " not found in resources");
+                System.err.println(EmojiSupport.process("⚠️  Warning: Built-in prompt template " + name + " not found in resources"));
                 return null;
             }
             
@@ -93,7 +93,7 @@ public class PromptConfig {
                 promptJson.path("padding").asInt(0)
             );
         } catch (IOException e) {
-            System.err.println("⚠️  Warning: Could not load built-in prompt template " + name + ": " + e.getMessage());
+            System.err.println(EmojiSupport.process("⚠️  Warning: Could not load built-in prompt template " + name + ": " + e.getMessage()));
             return null;
         }
     }
@@ -120,7 +120,7 @@ public class PromptConfig {
                     objectMapper.writerWithDefaultPrettyPrinter()
                             .writeValue(promptFile.toFile(), promptJson);
                 } catch (IOException e) {
-                    System.err.println("⚠️  Warning: Could not create prompt file " + template.name + ": " + e.getMessage());
+                    System.err.println(EmojiSupport.process("⚠️  Warning: Could not create prompt file " + template.name + ": " + e.getMessage()));
                 }
             }
         }
@@ -173,7 +173,7 @@ public class PromptConfig {
                     promptJson.path("padding").asInt(0)
                 );
             } catch (IOException e) {
-                System.err.println("⚠️  Warning: Could not load prompt template " + name + ": " + e.getMessage());
+                System.err.println(EmojiSupport.process("⚠️  Warning: Could not load prompt template " + name + ": " + e.getMessage()));
             }
         }
         
@@ -211,7 +211,7 @@ public class PromptConfig {
                      .filter(name -> !builtinTemplates.containsKey(name)) // Exclude built-in templates
                      .forEach(customNames::add);
             } catch (IOException e) {
-                System.err.println("⚠️  Warning: Could not list custom prompt templates: " + e.getMessage());
+                System.err.println(EmojiSupport.process("⚠️  Warning: Could not list custom prompt templates: " + e.getMessage()));
             }
         }
         
@@ -234,7 +234,7 @@ public class PromptConfig {
                      .map(filename -> filename.substring(0, filename.length() - 5)) // Remove .json
                      .forEach(names::add);
             } catch (IOException e) {
-                System.err.println("⚠️  Warning: Could not list prompt templates: " + e.getMessage());
+                System.err.println(EmojiSupport.process("⚠️  Warning: Could not list prompt templates: " + e.getMessage()));
             }
         }
         
@@ -308,7 +308,7 @@ public class PromptConfig {
                     refreshedCount++;
                 }
             } catch (IOException e) {
-                System.err.println("⚠️  Warning: Could not refresh prompt file " + template.name + ": " + e.getMessage());
+                System.err.println(EmojiSupport.process("⚠️  Warning: Could not refresh prompt file " + template.name + ": " + e.getMessage()));
             }
         }
         

@@ -90,7 +90,7 @@ public class InstallCommand implements Callable<Integer> {
             Set<Path> visited = new HashSet<>();
             exitCode = installDependenciesForProject(rootProjectDir, environment, production, force, dryRun, includeNestedDeps, 0, visited);
         } catch (Exception e) {
-            StringOutput.Quick.error("❌ Error: " + e.getMessage());
+            StringOutput.Quick.error("Error: " + e.getMessage());
             if (LuCLI.verbose || LuCLI.debug) {
                 e.printStackTrace();
             }
@@ -101,7 +101,7 @@ public class InstallCommand implements Callable<Integer> {
             try {
                 lifecycleServerManager.runDepsInstallLifecycleHooks(lifecycleConfig, rootProjectDir, false);
             } catch (Exception hookError) {
-                StringOutput.Quick.error("❌ Error: Failed to run events.after.depsInstall hooks: " + hookError.getMessage());
+                StringOutput.Quick.error("Error: Failed to run events.after.depsInstall hooks: " + hookError.getMessage());
                 if (LuCLI.verbose || LuCLI.debug) {
                     hookError.printStackTrace();
                 }
@@ -141,7 +141,7 @@ public class InstallCommand implements Callable<Integer> {
         try {
             config = LuceeJsonConfig.load(projectDir);
         } catch (Exception e) {
-            StringOutput.Quick.error("❌ Error reading lucee.json from " + projectDir + ": " + e.getMessage());
+            StringOutput.Quick.error("Error reading lucee.json from " + projectDir + ": " + e.getMessage());
             if (LuCLI.verbose || LuCLI.debug) {
                 e.printStackTrace();
             }

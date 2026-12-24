@@ -1,5 +1,6 @@
 package org.lucee.lucli.cli.commands;
 
+import org.lucee.lucli.EmojiSupport;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -1256,7 +1257,7 @@ public class ServerCommand implements Callable<Integer> {
                 : baseDir.resolve("lucee.json");
 
             if (!Files.exists(cfg)) {
-                System.err.println("❌ Config file not found: " + cfg.toAbsolutePath());
+                System.err.println(EmojiSupport.process("❌ Config file not found: " + cfg.toAbsolutePath()));
                 System.err.println("   Use 'lucli server new' to create a new lucee.json.");
                 return 1;
             }

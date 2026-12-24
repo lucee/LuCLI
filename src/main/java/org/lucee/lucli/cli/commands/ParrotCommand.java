@@ -1,5 +1,6 @@
 package org.lucee.lucli.cli.commands;
 
+import org.lucee.lucli.EmojiSupport;
 import java.util.List;
 import java.util.concurrent.Callable;
 
@@ -42,7 +43,7 @@ public class ParrotCommand implements Callable<Integer> {
         }
         
         // Parrot says:
-        System.out.println("🦜 " + String.join(" ", words));
+        System.out.println(EmojiSupport.process("🦜 " + String.join(" ", words)));
         return 0;
     }
 }

@@ -118,7 +118,7 @@ public class AddCommand implements Callable<Integer> {
 
             return 0;
         } catch (IOException e) {
-            StringOutput.Quick.error("❌ I/O error: " + e.getMessage());
+            StringOutput.Quick.error("I/O error: " + e.getMessage());
             return 1;
         }
     }
@@ -126,7 +126,7 @@ public class AddCommand implements Callable<Integer> {
     private Integer addShortcutDependency(String shortcutName, boolean dev) {
         DependencyConfig dep = shortcutRegistry.resolveShortcut(shortcutName);
         if (dep == null) {
-            StringOutput.Quick.error("❌ Unknown dependency shortcut: '" + shortcutName + "'");
+            StringOutput.Quick.error("Unknown dependency shortcut: '" + shortcutName + "'");
             String available = shortcutRegistry.listShortcuts().stream()
                     .sorted()
                     .collect(Collectors.joining(", "));
@@ -148,10 +148,10 @@ public class AddCommand implements Callable<Integer> {
             editor.save();
 
             String scope = dev ? "devDependencies" : "dependencies";
-            StringOutput.Quick.success("✅ Added '" + dependencyName + "' from shortcut '" + shortcutName + "' to " + scope + " in lucee.json");
+            StringOutput.Quick.success("Added '" + dependencyName + "' from shortcut '" + shortcutName + "' to " + scope + " in lucee.json");
             return 0;
         } catch (IOException e) {
-            StringOutput.Quick.error("❌ Failed to update lucee.json: " + e.getMessage());
+            StringOutput.Quick.error("Failed to update lucee.json: " + e.getMessage());
             return 1;
         }
     }
@@ -472,9 +472,9 @@ public class AddCommand implements Callable<Integer> {
             editor.addOrUpdateDependency(dep.getName(), dep, dev);
             editor.save();
             String scope = dev ? "devDependencies" : "dependencies";
-            StringOutput.Quick.success("✅ Added '" + dep.getName() + "' to " + scope + " in lucee.json");
+            StringOutput.Quick.success("Added '" + dep.getName() + "' to " + scope + " in lucee.json");
         } catch (IOException e) {
-            StringOutput.Quick.error("❌ Failed to update lucee.json: " + e.getMessage());
+            StringOutput.Quick.error("Failed to update lucee.json: " + e.getMessage());
         }
     }
 

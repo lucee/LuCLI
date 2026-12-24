@@ -1,5 +1,6 @@
 package org.lucee.lucli.monitoring;
 
+import org.lucee.lucli.EmojiSupport;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -355,7 +356,7 @@ public class MonitorCommand {
                     return null; // Error already set in getJmxDetailsForServer
                 }
                 
-                System.out.println("🔍 Monitoring server: " + serverName);
+                System.out.println(EmojiSupport.process("🔍 Monitoring server: " + serverName));
                 return new ConnectionDetails(jmxDetails.host, jmxDetails.port, serverName);
             }
             
@@ -381,7 +382,7 @@ public class MonitorCommand {
                     return null; // Error already set in getJmxDetailsForServer
                 }
                 
-                System.out.println("🔍 Monitoring current directory server: " + runningServer.getServerName());
+                System.out.println(EmojiSupport.process("🔍 Monitoring current directory server: " + runningServer.getServerName()));
                 return new ConnectionDetails(jmxDetails.host, jmxDetails.port, runningServer.getServerName());
             }
             
@@ -389,7 +390,7 @@ public class MonitorCommand {
             String resolvedHost = host != null ? host : "localhost";
             int resolvedPort = port != null ? port : 8999;
             
-            System.out.println("🔍 Monitoring JMX endpoint: " + resolvedHost + ":" + resolvedPort);
+            System.out.println(EmojiSupport.process("🔍 Monitoring JMX endpoint: " + resolvedHost + ":" + resolvedPort));
             return new ConnectionDetails(resolvedHost, resolvedPort, resolvedHost + ":" + resolvedPort);
             
         } catch (Exception e) {
@@ -428,7 +429,7 @@ public class MonitorCommand {
                 }
             } else {
                 // Fallback: use default JMX port (this shouldn't normally happen)
-                System.out.println("⚠️  Using default JMX port 8999 for server '" + serverInfo.getServerName() + "'");
+                System.out.println(EmojiSupport.process("⚠️  Using default JMX port 8999 for server '" + serverInfo.getServerName() + "'"));
                 return new JmxDetails("localhost", 8999);
             }
         } catch (Exception e) {

@@ -1,5 +1,6 @@
 package org.lucee.lucli.config.editor;
 
+import org.lucee.lucli.EmojiSupport;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -115,7 +116,7 @@ public class ConfigEditor {
                     int index = Integer.parseInt(versionInput) - 1;
                     if (index >= 0 && index < suggestedCount) {
                         chosenVersion = suggestedVersions.get(index);
-                        System.out.println("  → Using " + chosenVersion);
+                        System.out.println(EmojiSupport.process("  → Using " + chosenVersion));
                     }
                 } catch (NumberFormatException ignored) {
                     // Fall back to raw input
@@ -133,12 +134,12 @@ public class ConfigEditor {
             try {
                 int port = Integer.parseInt(portInput);
                 if (port < 1 || port > 65535) {
-                    System.out.println("⚠️ Port must be between 1 and 65535. Ignoring change.");
+                    System.out.println(EmojiSupport.process("⚠️ Port must be between 1 and 65535. Ignoring change."));
                 } else {
                     updaters.put("port", () -> config.port = port);
                 }
             } catch (NumberFormatException e) {
-                System.out.println("⚠️ Invalid port number. Ignoring change.");
+                System.out.println(EmojiSupport.process("⚠️ Invalid port number. Ignoring change."));
             }
         }
 
@@ -157,7 +158,7 @@ public class ConfigEditor {
         if (!enableLuceeInput.isEmpty()) {
             Boolean parsed = parseBoolean(enableLuceeInput);
             if (parsed == null) {
-                System.out.println("⚠️ Expected true/false. Ignoring change.");
+                System.out.println(EmojiSupport.process("⚠️ Expected true/false. Ignoring change."));
             } else {
                 updaters.put("enableLucee", () -> config.enableLucee = parsed);
             }
@@ -170,7 +171,7 @@ public class ConfigEditor {
         if (!enableRestInput.isEmpty()) {
             Boolean parsed = parseBoolean(enableRestInput);
             if (parsed == null) {
-                System.out.println("⚠️ Expected true/false. Ignoring change.");
+                System.out.println(EmojiSupport.process("⚠️ Expected true/false. Ignoring change."));
             } else {
                 updaters.put("enableREST", () -> config.enableREST = parsed);
             }
@@ -193,7 +194,7 @@ public class ConfigEditor {
         if (!runtimeTypeInput.isEmpty()) {
             String normalized = runtimeTypeInput.toLowerCase();
             if (!normalized.equals("lucee-express") && !normalized.equals("tomcat") && !normalized.equals("docker")) {
-                System.out.println("⚠️ Unknown runtime type. Expected one of: lucee-express, tomcat, docker. Ignoring change.");
+                System.out.println(EmojiSupport.process("⚠️ Unknown runtime type. Expected one of: lucee-express, tomcat, docker. Ignoring change."));
             } else {
                 runtime.type = normalized;
             }
@@ -214,7 +215,7 @@ public class ConfigEditor {
             if (!variantInput.isEmpty()) {
                 String v = variantInput.toLowerCase();
                 if (!v.equals("standard") && !v.equals("light") && !v.equals("zero")) {
-                    System.out.println("⚠️ Expected standard, light, or zero. Ignoring change.");
+                    System.out.println(EmojiSupport.process("⚠️ Expected standard, light, or zero. Ignoring change."));
                 } else {
                     if (config.lucee == null) config.lucee = new LuceeServerConfig.LuceeEngineConfig();
                     config.lucee.variant = v;
@@ -228,7 +229,7 @@ public class ConfigEditor {
             if (!sharedInput.isEmpty()) {
                 Boolean parsed = parseBoolean(sharedInput);
                 if (parsed == null) {
-                    System.out.println("⚠️ Expected true/false. Ignoring change.");
+                    System.out.println(EmojiSupport.process("⚠️ Expected true/false. Ignoring change."));
                 } else {
                     runtime.shared = parsed;
                 }
@@ -257,7 +258,7 @@ public class ConfigEditor {
             if (!runModeInput.isEmpty()) {
                 String rm = runModeInput.toLowerCase();
                 if (!rm.equals("mount") && !rm.equals("copy")) {
-                    System.out.println("⚠️ Expected mount or copy. Ignoring change.");
+                    System.out.println(EmojiSupport.process("⚠️ Expected mount or copy. Ignoring change."));
                 } else {
                     runtime.runMode = rm;
                 }
@@ -278,7 +279,7 @@ public class ConfigEditor {
         String maxMemInput = scanner.nextLine().trim();
         if (!maxMemInput.isEmpty()) {
             if (!maxMemInput.matches("^[1-9]\\d*(m|g)$")) {
-                System.out.println("⚠️ Expected format like 512m or 2g. Ignoring change.");
+                System.out.println(EmojiSupport.process("⚠️ Expected format like 512m or 2g. Ignoring change."));
             } else {
                 updaters.put("jvm.maxMemory", () -> {
                     ensureJvmConfig(config);
@@ -293,7 +294,7 @@ public class ConfigEditor {
         String minMemInput = scanner.nextLine().trim();
         if (!minMemInput.isEmpty()) {
             if (!minMemInput.matches("^[1-9]\\d*(m|g)$")) {
-                System.out.println("⚠️ Expected format like 128m or 1g. Ignoring change.");
+                System.out.println(EmojiSupport.process("⚠️ Expected format like 128m or 1g. Ignoring change."));
             } else {
                 updaters.put("jvm.minMemory", () -> {
                     ensureJvmConfig(config);
@@ -341,7 +342,7 @@ public class ConfigEditor {
         String httpsEnableInput = scanner.nextLine().trim();
         Boolean httpsEnabledParsed = httpsEnableInput.isEmpty() ? null : parseBoolean(httpsEnableInput);
         if (!httpsEnableInput.isEmpty() && httpsEnabledParsed == null) {
-            System.out.println("⚠️ Expected true/false. Ignoring HTTPS enabled change.");
+            System.out.println(EmojiSupport.process("⚠️ Expected true/false. Ignoring HTTPS enabled change."));
             httpsEnabledParsed = null;
         }
 
@@ -361,15 +362,15 @@ public class ConfigEditor {
                 try {
                     int p = Integer.parseInt(httpsPortInput);
                     if (p < 1 || p > 65535) {
-                        System.out.println("⚠️ HTTPS port must be between 1 and 65535. Ignoring change.");
+                        System.out.println(EmojiSupport.process("⚠️ HTTPS port must be between 1 and 65535. Ignoring change."));
                     } else {
                         httpsPortNew = p;
                         if (p == config.port) {
-                            System.out.println("⚠️ HTTPS port matches HTTP port; this is usually not desired.");
+                            System.out.println(EmojiSupport.process("⚠️ HTTPS port matches HTTP port; this is usually not desired."));
                         }
                     }
                 } catch (NumberFormatException e) {
-                    System.out.println("⚠️ Invalid HTTPS port. Ignoring change.");
+                    System.out.println(EmojiSupport.process("⚠️ Invalid HTTPS port. Ignoring change."));
                 }
             }
 
@@ -381,7 +382,7 @@ public class ConfigEditor {
             if (!redirectInput.isEmpty()) {
                 Boolean parsed = parseBoolean(redirectInput);
                 if (parsed == null) {
-                    System.out.println("⚠️ Expected true/false. Ignoring redirect change.");
+                    System.out.println(EmojiSupport.process("⚠️ Expected true/false. Ignoring redirect change."));
                 } else {
                     httpsRedirectNew = parsed;
                 }
@@ -418,7 +419,7 @@ public class ConfigEditor {
         String adminEnableInput = scanner.nextLine().trim();
         Boolean adminEnabledParsed = adminEnableInput.isEmpty() ? null : parseBoolean(adminEnableInput);
         if (!adminEnableInput.isEmpty() && adminEnabledParsed == null) {
-            System.out.println("⚠️ Expected true/false. Ignoring admin enabled change.");
+            System.out.println(EmojiSupport.process("⚠️ Expected true/false. Ignoring admin enabled change."));
             adminEnabledParsed = null;
         }
 
@@ -459,7 +460,7 @@ public class ConfigEditor {
             System.out.print("Confirm new admin password: ");
             String p2 = scanner.nextLine();
             if (!p1.equals(p2)) {
-                System.out.println("⚠️ Passwords do not match. Ignoring password change.");
+                System.out.println(EmojiSupport.process("⚠️ Passwords do not match. Ignoring password change."));
             } else {
                 newAdminPassword = p1;
             }
@@ -490,7 +491,7 @@ public class ConfigEditor {
         String urlRewriteEnableInput = scanner.nextLine().trim();
         Boolean urlRewriteEnabledParsed = urlRewriteEnableInput.isEmpty() ? null : parseBoolean(urlRewriteEnableInput);
         if (!urlRewriteEnableInput.isEmpty() && urlRewriteEnabledParsed == null) {
-            System.out.println("⚠️ Expected true/false. Ignoring URL rewrite enabled change.");
+            System.out.println(EmojiSupport.process("⚠️ Expected true/false. Ignoring URL rewrite enabled change."));
             urlRewriteEnabledParsed = null;
         }
 
@@ -552,11 +553,11 @@ public class ConfigEditor {
                 System.out.print("New agent id: ");
                 String id = scanner.nextLine().trim();
                 if (id.isEmpty()) {
-                    System.out.println("⚠️ Agent id cannot be empty.");
+                    System.out.println(EmojiSupport.process("⚠️ Agent id cannot be empty."));
                     continue;
                 }
                 if (agentsCopy.containsKey(id)) {
-                    System.out.println("⚠️ Agent with id '" + id + "' already exists.");
+                    System.out.println(EmojiSupport.process("⚠️ Agent with id '" + id + "' already exists."));
                     continue;
                 }
                 LuceeServerConfig.AgentConfig a = new LuceeServerConfig.AgentConfig();
@@ -567,17 +568,17 @@ public class ConfigEditor {
                 continue;
             }
             if (!choice.matches("\\d+")) {
-                System.out.println("⚠️ Expected a number or 'a'.");
+                System.out.println(EmojiSupport.process("⚠️ Expected a number or 'a'."));
                 continue;
             }
             int sel = Integer.parseInt(choice) - 1;
             if (sel < 0 || sel >= agentsCopy.size()) {
-                System.out.println("⚠️ Invalid selection.");
+                System.out.println(EmojiSupport.process("⚠️ Invalid selection."));
                 continue;
             }
             String selectedId = agentsCopy.keySet().stream().skip(sel).findFirst().orElse(null);
             if (selectedId == null) {
-                System.out.println("⚠️ Invalid selection.");
+                System.out.println(EmojiSupport.process("⚠️ Invalid selection."));
                 continue;
             }
             LuceeServerConfig.AgentConfig agent = agentsCopy.get(selectedId);
@@ -593,7 +594,7 @@ public class ConfigEditor {
             switch (act) {
                 case "1":
                     agent.enabled = !agent.enabled;
-                    System.out.println("  → Enabled set to " + agent.enabled);
+                    System.out.println(EmojiSupport.process("  → Enabled set to " + agent.enabled));
                     break;
                 case "2":
                     if (agent.jvmArgs == null || agent.jvmArgs.length == 0) {
@@ -620,7 +621,7 @@ public class ConfigEditor {
                     agent.description = desc.isEmpty() ? null : desc;
                     break;
                 default:
-                    System.out.println("⚠️ Unknown choice.");
+                    System.out.println(EmojiSupport.process("⚠️ Unknown choice."));
                     break;
             }
         }
@@ -654,7 +655,7 @@ public class ConfigEditor {
         // Persist using existing helper so formatting and defaults are consistent
         LuceeServerConfig.saveConfig(config, configFile);
 
-        System.out.println("✔ Saved updates to " + configFile.toAbsolutePath());
+        System.out.println(EmojiSupport.process("✔ Saved updates to " + configFile.toAbsolutePath()));
         return true;
     }
 
@@ -755,13 +756,13 @@ public class ConfigEditor {
             }
             java.io.Console console = System.console();
             if (console == null) {
-                System.out.println("⚠️ No console available to read secrets passphrase securely. Cannot initialize secret store here.");
+                System.out.println(EmojiSupport.process("⚠️ No console available to read secrets passphrase securely. Cannot initialize secret store here."));
                 return null;
             }
             char[] p1 = console.readPassword("Create secrets passphrase: ");
             char[] p2 = console.readPassword("Confirm secrets passphrase: ");
             if (!Arrays.equals(p1, p2)) {
-                System.out.println("⚠️ Passphrases do not match. Aborting secret store initialization.");
+                System.out.println(EmojiSupport.process("⚠️ Passphrases do not match. Aborting secret store initialization."));
                 return null;
             }
             passphrase = p1;
@@ -769,7 +770,7 @@ public class ConfigEditor {
                 new LocalSecretStore(storePath, passphrase);
                 System.out.println("Initialized local secret store at " + storePath);
             } catch (SecretStoreException e) {
-                System.out.println("⚠️ Failed to initialize secret store: " + e.getMessage());
+                System.out.println(EmojiSupport.process("⚠️ Failed to initialize secret store: " + e.getMessage()));
                 return null;
             }
         }
@@ -784,7 +785,7 @@ public class ConfigEditor {
         }
 
         if (passphrase == null || passphrase.length == 0) {
-            System.out.println("⚠️ No secrets passphrase available. Aborting secret-based admin password.");
+            System.out.println(EmojiSupport.process("⚠️ No secrets passphrase available. Aborting secret-based admin password."));
             return null;
         }
 
@@ -817,13 +818,13 @@ public class ConfigEditor {
 
             java.io.Console console = System.console();
             if (console == null) {
-                System.out.println("⚠️ No console available to read secret value securely. Cannot create secret.");
+                System.out.println(EmojiSupport.process("⚠️ No console available to read secret value securely. Cannot create secret."));
                 return null;
             }
             char[] v1 = console.readPassword("Enter admin password for secret '%s': ", name);
             char[] v2 = console.readPassword("Confirm admin password for secret '%s': ", name);
             if (!Arrays.equals(v1, v2)) {
-                System.out.println("⚠️ Passwords do not match. Aborting secret creation.");
+                System.out.println(EmojiSupport.process("⚠️ Passwords do not match. Aborting secret creation."));
                 return null;
             }
             String desc = "Lucee admin password for server '" + (config.name != null ? config.name : "<unnamed>") + "'";
@@ -831,7 +832,7 @@ public class ConfigEditor {
             System.out.println("Stored secret '" + name + "'.");
             return "${secret:" + name + "}";
         } catch (SecretStoreException e) {
-            System.out.println("⚠️ Failed to use secret store for admin password: " + e.getMessage());
+            System.out.println(EmojiSupport.process("⚠️ Failed to use secret store for admin password: " + e.getMessage()));
             return null;
         }
     }

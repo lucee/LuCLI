@@ -1,5 +1,6 @@
     package org.lucee.lucli.server;
 
+import org.lucee.lucli.EmojiSupport;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -577,11 +578,11 @@ public class LuceeServerConfig {
 
             // Only show deprecation warning once per session to avoid spam
             if (!hasShownDeprecationWarning) {
-                System.err.println(
+                System.err.println(EmojiSupport.process(
                     "⚠️  Deprecation: top-level \"version\" in lucee.json is deprecated for specifying the Lucee engine version.\n" +
                     "   Please move it to the \"lucee\" block:\n" +
                     "     \"lucee\": { \"version\": \"" + legacyVersion + "\" }\n" +
-                    "   The top-level \"version\" key is now reserved for your app/project version.");
+                    "   The top-level \"version\" key is now reserved for your app/project version."));
                 hasShownDeprecationWarning = true;
             }
         }
@@ -2076,9 +2077,9 @@ public class LuceeServerConfig {
         
         // Emit deprecation warning once per session
         if (!hasShownVarSyntaxDeprecation) {
-            System.err.println(
+            System.err.println(EmojiSupport.process(
                 "⚠️  Deprecation: ${VAR} syntax for LuCLI variable substitution is deprecated.\n" +
-                "   Please use #VAR# instead. ${VAR} will be removed in a future release.");
+                "   Please use #VAR# instead. ${VAR} will be removed in a future release."));
             hasShownVarSyntaxDeprecation = true;
         }
         
@@ -2759,9 +2760,9 @@ public class LuceeServerConfig {
         // Missing environments should be a no-op so callers can pass --env values
         // safely and continue with already computed defaults/base config.
         if (base.environments == null || !base.environments.containsKey(normalizedEnvName)) {
-            System.err.println(
+            System.err.println(EmojiSupport.process(
                 "⚠️  Environment '" + normalizedEnvName + "' not found in " + resolvedConfigFileName + "; using base configuration."
-            );
+            ));
             return base;
         }
         
@@ -3240,7 +3241,7 @@ public class LuceeServerConfig {
 
         // Only log array overrides when we actually merged into an existing file.
         if (!arrayPaths.isEmpty() && Files.exists(cfConfigPath)) {
-            System.out.println("⚠️  CFConfig merge applied array overrides at: " + String.join(", ", arrayPaths));
+            System.out.println(EmojiSupport.process("⚠️  CFConfig merge applied array overrides at: " + String.join(", ", arrayPaths)));
             System.out.println("    Existing arrays at these paths were replaced rather than merged.");
         }
 

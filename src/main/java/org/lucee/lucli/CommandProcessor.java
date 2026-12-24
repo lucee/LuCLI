@@ -1082,7 +1082,7 @@ public class CommandProcessor {
                 Files.createDirectories(filePath.getParent());
                 // Create empty file
                 Files.createFile(filePath);
-                System.out.println("📝 Created new file: " + fileName);
+                System.out.println(EmojiSupport.process("📝 Created new file: " + fileName));
             } catch (IOException e) {
                 return "❌ edit: cannot create file '" + fileName + "': " + e.getMessage();
             }
@@ -1101,7 +1101,7 @@ public class CommandProcessor {
             ProcessBuilder pb = new ProcessBuilder(editor, filePath.toAbsolutePath().toString());
             pb.inheritIO(); // This makes the editor use the same terminal I/O
             
-            System.out.println("📝 Opening " + fileName + " in " + editor + "...");
+            System.out.println(EmojiSupport.process("📝 Opening " + fileName + " in " + editor + "..."));
             
             Process process = pb.start();
             int exitCode = process.waitFor();

@@ -1,5 +1,6 @@
 package org.lucee.lucli.server.runtime;
 
+import org.lucee.lucli.EmojiSupport;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -190,7 +191,7 @@ public final class TomcatRuntimeProvider implements RuntimeProvider {
 
             int exitCode = process.waitFor();
             if (exitCode != 0) {
-                System.out.println("⚠️  Warning: Could not detect Tomcat version (exit code " + exitCode + ")");
+                System.out.println(EmojiSupport.process("⚠️  Warning: Could not detect Tomcat version (exit code " + exitCode + ")"));
                 return 0;
             }
 
@@ -204,10 +205,10 @@ public final class TomcatRuntimeProvider implements RuntimeProvider {
                 return majorVersion;
             }
 
-            System.out.println("⚠️  Warning: Could not parse Tomcat version from output");
+            System.out.println(EmojiSupport.process("⚠️  Warning: Could not parse Tomcat version from output"));
             return 0;
         } catch (Exception e) {
-            System.out.println("⚠️  Warning: Could not detect Tomcat version: " + e.getMessage());
+            System.out.println(EmojiSupport.process("⚠️  Warning: Could not detect Tomcat version: " + e.getMessage()));
             return 0;
         }
     }
@@ -223,7 +224,7 @@ public final class TomcatRuntimeProvider implements RuntimeProvider {
     private void validateLuceeTomcatCompatibility(String luceeVersion, int tomcatMajorVersion) {
         if (tomcatMajorVersion == 0) {
             // Could not detect version, skip validation but warn
-            System.out.println("⚠️  Skipping Lucee/Tomcat compatibility check (version unknown)");
+            System.out.println(EmojiSupport.process("⚠️  Skipping Lucee/Tomcat compatibility check (version unknown)"));
             return;
         }
 
@@ -262,7 +263,7 @@ public final class TomcatRuntimeProvider implements RuntimeProvider {
                     "     Update lucee.json: \"lucee\": { \"version\": \"6.2.2.91\" }");
         }
 
-        System.out.println("✓ Lucee " + luceeMajorVersion + ".x is compatible with Tomcat " + tomcatMajorVersion + ".x");
+        System.out.println(EmojiSupport.process("✓ Lucee " + luceeMajorVersion + ".x is compatible with Tomcat " + tomcatMajorVersion + ".x"));
     }
 
     /**
@@ -290,7 +291,7 @@ public final class TomcatRuntimeProvider implements RuntimeProvider {
                     .filter(p -> p.getFileName().toString().matches("lucee(-light|-zero)?-.*\\.jar"))
                     .toList();
             if (!existingLuceeJars.isEmpty()) {
-                System.out.println("⚠️  Warning: Other Lucee JARs found in " + libDir + ":");
+                System.out.println(EmojiSupport.process("⚠️  Warning: Other Lucee JARs found in " + libDir + ":"));
                 for (Path jar : existingLuceeJars) {
                     System.out.println("    - " + jar.getFileName());
                 }

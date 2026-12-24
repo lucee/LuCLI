@@ -1,5 +1,6 @@
 package org.lucee.lucli.cflint;
 
+import org.lucee.lucli.EmojiSupport;
 import java.io.BufferedInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -103,9 +104,9 @@ public class CFLintDownloader {
         // Create libs directory if it doesn't exist
         Files.createDirectories(libsDir);
         
-        System.out.println("📥 Downloading CFLint " + CFLINT_VERSION + "...");
-        System.out.println("🔗 From: " + CFLINT_DOWNLOAD_URL);
-        System.out.println("📁 To: " + jarPath);
+        System.out.println(EmojiSupport.process("📥 Downloading CFLint " + CFLINT_VERSION + "..."));
+        System.out.println(EmojiSupport.process("🔗 From: " + CFLINT_DOWNLOAD_URL));
+        System.out.println(EmojiSupport.process("📁 To: " + jarPath));
         
         // Download with progress indication
         HttpURLConnection connection = (HttpURLConnection) new URL(CFLINT_DOWNLOAD_URL).openConnection();
@@ -135,10 +136,10 @@ public class CFLintDownloader {
                 // Show progress every 500KB or at the end
                 if (fileSize > 0 && (totalBytesRead - lastProgressUpdate > 500000 || totalBytesRead == fileSize)) {
                     int percentage = (int) ((totalBytesRead * 100) / fileSize);
-                    System.out.printf("📊 Progress: %d%% (%s / %s)\n", 
+                    System.out.print(EmojiSupport.process(String.format("📊 Progress: %d%% (%s / %s)\n",
                         percentage, 
                         formatBytes(totalBytesRead), 
-                        formatBytes(fileSize));
+                        formatBytes(fileSize))));
                     lastProgressUpdate = totalBytesRead;
                 }
             }
@@ -147,7 +148,7 @@ public class CFLintDownloader {
         connection.disconnect();
         
         if (Files.exists(jarPath)) {
-            System.out.println("✅ CFLint downloaded successfully!");
+            System.out.println(EmojiSupport.process("✅ CFLint downloaded successfully!"));
             return true;
         } else {
             throw new IOException("Download completed but JAR file not found");

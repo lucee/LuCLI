@@ -39,7 +39,7 @@ public class PruneCommand implements Runnable {
                       .forEach(File::delete);
             }
 
-            StringOutput.Quick.success("✓ Git dependency cache pruned");
+            StringOutput.Quick.success("Git dependency cache pruned");
         } catch (IOException e) {
             System.err.println("Error pruning git dependency cache: " + e.getMessage());
         }

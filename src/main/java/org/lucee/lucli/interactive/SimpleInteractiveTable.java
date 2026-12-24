@@ -1,5 +1,6 @@
 package org.lucee.lucli.interactive;
 
+import org.lucee.lucli.EmojiSupport;
 import java.util.List;
 import java.util.function.Function;
 
@@ -43,7 +44,7 @@ public class SimpleInteractiveTable<T> {
             while (running) {
                 clearScreen();
                 displayTable();
-                System.out.println("\nPress: [j/↓]down [k/↑]up [Enter]details [q]quit");
+                System.out.println(EmojiSupport.process("\nPress: [j/↓]down [k/↑]up [Enter]details [q]quit"));
                 
                 int key = readSingleKey();
                 
@@ -76,7 +77,7 @@ public class SimpleInteractiveTable<T> {
         } finally {
             disableRawMode();
             clearScreen();
-            System.out.println("👋 Goodbye!");
+            System.out.println(EmojiSupport.process("👋 Goodbye!"));
         }
     }
     

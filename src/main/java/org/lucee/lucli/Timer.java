@@ -174,7 +174,7 @@ public class Timer {
         int lineWidth = Math.max(BASE_LINE_WIDTH, nameColumnWidth + 15);
         String format = "%s%-" + nameColumnWidth + "." + nameColumnWidth + "s %8s%n";
         
-        System.out.println("\n⏱️  Timing Results:");
+        System.out.println(EmojiSupport.process("\n⏱️  Timing Results:"));
         System.out.println("─".repeat(lineWidth));
         
         // Sort by operation name for consistent output
@@ -255,7 +255,7 @@ public class Timer {
         // name + " |" + bar + space + duration + space + percent
         int lineWidth = nameColumnWidth + 3 + BAR_WIDTH + 1 + maxDurationWidth + 1 + percentColumnWidth;
 
-        System.out.println("\n⏱️  Timing Timeline:");
+        System.out.println(EmojiSupport.process("\n⏱️  Timing Timeline:"));
         System.out.println("─".repeat(lineWidth));
         System.out.println("(▓ = wrapper, █ = inner/leaf (% of total wall-clock time))\n");
 

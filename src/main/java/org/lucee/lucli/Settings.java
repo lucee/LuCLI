@@ -54,7 +54,7 @@ public class Settings {
             Files.createDirectories(settingsDir);
             Files.createDirectories(promptsDir);
         } catch (IOException e) {
-            System.err.println("⚠️  Warning: Could not create settings directories: " + e.getMessage());
+            System.err.println(EmojiSupport.process("⚠️  Warning: Could not create settings directories: " + e.getMessage()));
         }
     }
     
@@ -142,7 +142,7 @@ public class Settings {
             objectMapper.writerWithDefaultPrettyPrinter()
                     .writeValue(settingsFile.toFile(), settings);
         } catch (IOException e) {
-            System.err.println("⚠️  Warning: Could not save settings: " + e.getMessage());
+            System.err.println(EmojiSupport.process("⚠️  Warning: Could not save settings: " + e.getMessage()));
         }
     }
     

@@ -333,4 +333,35 @@ public class StringOutputTest {
         
         assertEquals("Cost: $100", result);
     }
+
+    // ===================
+    // Emoji Setting Tests
+    // ===================
+
+    @Test
+    void println_literalEmojiReplacedWhenEmojisDisabled() {
+        boolean previous = EmojiSupport.isEnabled();
+        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+        try {
+            EmojiSupport.setEnabled(false);
+            stringOutput.setOutputStream(new java.io.PrintStream(buffer, true, java.nio.charset.StandardCharsets.UTF_8));
+            stringOutput.println("❌ Server is NOT RUNNING");
+            assertEquals("[ERROR] Server is NOT RUNNING", buffer.toString(java.nio.charset.StandardCharsets.UTF_8).trim());
+        } finally {
+            stringOutput.setOutputStream(System.out);
+            EmojiSupport.setEnabled(previous);
+        }
+    }
+
+    @Test
+    void process_keepsLiteralEmojiWhenEmojisDisabled() {
+        // process() also resolves script lines and CFML results; user text must not change
+        boolean previous = EmojiSupport.isEnabled();
+        try {
+            EmojiSupport.setEnabled(false);
+            assertEquals("set X=→ ✅", stringOutput.process("set X=→ ✅"));
+        } finally {
+            EmojiSupport.setEnabled(previous);
+        }
+    }
 }

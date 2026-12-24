@@ -297,10 +297,18 @@ public class StringOutput {
     }
     
     /**
+     * Process a message for display: post-processing, then emoji fallbacks when emojis are disabled.
+     * Kept separate from process(), which also resolves script lines and CFML results that must not be changed.
+     */
+    private String processForDisplay(String message) {
+        return EmojiSupport.process(process(message));
+    }
+
+    /**
      * Print a message to the configured output stream with post-processing
      */
     public void println(String message) {
-        String processed = process(message);
+        String processed = processForDisplay(message);
         outputStream.println(processed);
     }
     
@@ -315,7 +323,7 @@ public class StringOutput {
      * Print a message to the configured output stream with post-processing (no newline)
      */
     public void print(String message) {
-        String processed = process(message);
+        String processed = processForDisplay(message);
         outputStream.print(processed);
     }
     
@@ -323,7 +331,7 @@ public class StringOutput {
      * Print an error message to the error stream with post-processing
      */
     public void printlnError(String message) {
-        String processed = process(message);
+        String processed = processForDisplay(message);
         errorStream.println(processed);
     }
     
@@ -331,7 +339,7 @@ public class StringOutput {
      * Print an error message to the error stream with post-processing (no newline)
      */
     public void printError(String message) {
-        String processed = process(message);
+        String processed = processForDisplay(message);
         errorStream.print(processed);
     }
     
@@ -340,7 +348,7 @@ public class StringOutput {
      */
     public void printf(String format, Object... args) {
         String formatted = String.format(format, args);
-        String processed = process(formatted);
+        String processed = processForDisplay(formatted);
         outputStream.print(processed);
     }
     

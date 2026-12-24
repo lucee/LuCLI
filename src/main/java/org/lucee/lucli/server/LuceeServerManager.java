@@ -1,5 +1,6 @@
 package org.lucee.lucli.server;
 
+import org.lucee.lucli.EmojiSupport;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -700,15 +701,15 @@ public class LuceeServerManager {
             String lockedHash = envLock.configHash;
 
             if (currentHash != null && lockedHash != null && !currentHash.equals(lockedHash)) {
-                System.err.println("⚠️  Server configuration is LOCKED for env '" + envKey + "' (lucee-lock.json)\n" +
+                System.err.println(EmojiSupport.process("⚠️  Server configuration is LOCKED for env '" + envKey + "' (lucee-lock.json)\n" +
                         "    - Using locked configuration snapshot\n" +
                         "    - Detected changes in " + cfgFile + " since the lock was created (hash mismatch)\n" +
                         "    - To roll these changes into the lock:\n" +
                         "        lucli server lock" + ("_default".equals(envKey) ? "" : " --env=" + envKey) + " --update\n" +
                         "    - To remove the lock:\n" +
-                        "        lucli server unlock" + ("_default".equals(envKey) ? "" : " --env=" + envKey));
+                        "        lucli server unlock" + ("_default".equals(envKey) ? "" : " --env=" + envKey)));
             } else {
-                System.out.println("ℹ️  Using locked server configuration for env '" + envKey + "' (lucee-lock.json)");
+                System.out.println(EmojiSupport.process("ℹ️  Using locked server configuration for env '" + envKey + "' (lucee-lock.json)"));
             }
         } else {
             // No active lock: load configuration from the resolved config file
@@ -2615,7 +2616,7 @@ public class LuceeServerManager {
                     return;
                 }
                 Files.copy(is, indexFile);
-                System.out.println("📄 Created welcome index.cfm in webroot");
+                System.out.println(EmojiSupport.process("📄 Created welcome index.cfm in webroot"));
             }
         } catch (Exception e) {
             // Log but don't fail server startup

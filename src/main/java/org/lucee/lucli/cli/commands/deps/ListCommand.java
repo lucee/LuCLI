@@ -58,7 +58,7 @@ public class ListCommand implements Callable<Integer> {
                 config.applyEnvironment(environment.trim());
             }
         } catch (Exception e) {
-            StringOutput.Quick.error("❌ Error reading lucee.json from " + projectDir + ": " + e.getMessage());
+            StringOutput.Quick.error("Error reading lucee.json from " + projectDir + ": " + e.getMessage());
             if (LuCLI.verbose || LuCLI.debug) {
                 e.printStackTrace();
             }
@@ -77,7 +77,7 @@ public class ListCommand implements Callable<Integer> {
             try {
                 System.out.println(new ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(root));
             } catch (Exception e) {
-                StringOutput.Quick.error("❌ Error: " + e.getMessage());
+                StringOutput.Quick.error("Error: " + e.getMessage());
                 return 1;
             }
             return 0;

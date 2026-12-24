@@ -13,6 +13,7 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.lucee.lucli.CommandExitException;
+import org.lucee.lucli.EmojiSupport;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -632,11 +633,11 @@ public class ServerCommandHandler {
                         // Only prompt in CLI mode with an interactive console; in terminal
                         // mode we leave lucee.json unchanged to avoid blocking.
                         if (!isTerminalMode && System.console() != null) {
-                            System.out.print(
+                            System.out.print(EmojiSupport.process(
                                 "⚠️  lucee.json Lucee version (" + existingVersion +
                                 ") differs from requested --version (" + requestedVersion + ").\n" +
                                 "Update lucee.json to " + requestedVersion + "? (y/N): "
-                            );
+                            ));
                             java.util.Scanner scanner = new java.util.Scanner(System.in);
                             String response = scanner.nextLine().trim().toLowerCase();
                             if ("y".equals(response) || "yes".equals(response)) {
@@ -1966,7 +1967,7 @@ public class ServerCommandHandler {
                 result.append("Are you sure? (y/N): ");
                 
                 // In CLI mode, we need user input
-                System.out.print(result.toString());
+                System.out.print(EmojiSupport.process(result.toString()));
                 java.util.Scanner scanner = new java.util.Scanner(System.in);
                 String response = scanner.nextLine().trim().toLowerCase();
                 scanner.close();
@@ -2011,7 +2012,7 @@ public class ServerCommandHandler {
                 result.append("This will permanently delete server files and cannot be undone.\n");
                 result.append("Are you sure? (y/N): ");
                 
-                System.out.print(result.toString());
+                System.out.print(EmojiSupport.process(result.toString()));
                 java.util.Scanner scanner = new java.util.Scanner(System.in);
                 String response = scanner.nextLine().trim().toLowerCase();
                 
@@ -2056,7 +2057,7 @@ public class ServerCommandHandler {
                 result.append("This will permanently delete server files and cannot be undone.\n");
                 result.append("Are you sure? (y/N): ");
                 
-                System.out.print(result.toString());
+                System.out.print(EmojiSupport.process(result.toString()));
                 java.util.Scanner scanner = new java.util.Scanner(System.in);
                 String response = scanner.nextLine().trim().toLowerCase();
                 
@@ -2301,7 +2302,7 @@ public class ServerCommandHandler {
                     mapper.enable(com.fasterxml.jackson.databind.SerializationFeature.INDENT_OUTPUT);
                     String jsonString = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(cfConfig);
                     // Output raw JSON so it can be piped or redirected easily
-                    return formatOutput(jsonString, false);
+                    return formatDataOutput(jsonString);
                 } catch (Exception e) {
                     return formatOutput("❌ Error resolving Lucee configuration: " + e.getMessage(), true);
                 }
@@ -2313,7 +2314,7 @@ public class ServerCommandHandler {
                     com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
                     mapper.enable(com.fasterxml.jackson.databind.SerializationFeature.INDENT_OUTPUT);
                     String jsonString = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(config.environments);
-                    return formatOutput(jsonString, false);
+                    return formatDataOutput(jsonString);
                 } catch (Exception e) {
                     return formatOutput("❌ Error serializing environments: " + e.getMessage(), true);
                 }
@@ -2325,7 +2326,7 @@ public class ServerCommandHandler {
                     com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
                     mapper.enable(com.fasterxml.jackson.databind.SerializationFeature.INDENT_OUTPUT);
                     String jsonString = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(config.envVars);
-                    return formatOutput(jsonString, false);
+                    return formatDataOutput(jsonString);
                 } catch (Exception e) {
                     return formatOutput("❌ Error serializing envVars: " + e.getMessage(), true);
                 }
@@ -2337,7 +2338,7 @@ public class ServerCommandHandler {
                     com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
                     mapper.enable(com.fasterxml.jackson.databind.SerializationFeature.INDENT_OUTPUT);
                     String jsonString = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(config.agents);
-                    return formatOutput(jsonString, false);
+                    return formatDataOutput(jsonString);
                 } catch (Exception e) {
                     return formatOutput("❌ Error serializing agents: " + e.getMessage(), true);
                 }
@@ -2590,16 +2591,27 @@ public class ServerCommandHandler {
         } else {
             // Print directly to console for CLI mode
             if (isError) {
-                System.err.println(message);
+                System.err.println(EmojiSupport.process(message));
                 throw new CommandExitException(1);
             } else {
-                System.out.println(message);
+                System.out.println(EmojiSupport.process(message));
             }
             return null;
         }
     }
     
     /**
+     * Output data (e.g. config JSON) exactly as it is, without emoji fallbacks,
+     * so piped or redirected output matches the stored configuration.
+     */
+    private String formatDataOutput(String data) {
+        if (isTerminalMode) {
+            return data;
+        }
+        System.out.println(data);
+        return null;
+    }
+        /**
      * Get stack trace as string
      */
     private String getStackTrace(Exception e) {
