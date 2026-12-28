@@ -1,0 +1,1 @@
+**Fix: `modules init` Shows a Working Test Command:** The "Next steps" hint told you to test the new module with `lucli <path>/Module.cfc`, which LuCLI rejects ("Executing .cfc files directly is not supported"). It now shows `lucli modules run <name>`.

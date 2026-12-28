@@ -111,7 +111,7 @@ public class ModulesInitCommandImpl implements Callable<Integer> {
         System.out.println("Next steps:");
         System.out.println("  1. Edit " + moduleDir.resolve("Module.cfc") + " to implement your module");
         System.out.println("  2. Update " + moduleDir.resolve("module.json") + " with module metadata");
-        System.out.println("  3. Test your module with: " + binaryName() + " " + moduleDir.resolve("Module.cfc"));
+        System.out.println("  3. Test your module with: " + binaryName() + " modules run " + moduleName);
        
     }
 
