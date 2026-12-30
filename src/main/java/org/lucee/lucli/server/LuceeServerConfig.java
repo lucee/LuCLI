@@ -522,6 +522,8 @@ public class LuceeServerConfig {
         return config;
     }
 
+    private static final java.util.regex.Pattern BLANK_LUCEE_VERSION =
+            java.util.regex.Pattern.compile("\"lucee\"\\s*:\\s*\\{[^{}]*?\"version\"\\s*:\\s*(\"\\s*\")");
     // Pattern matching a Lucee version string: N.N.N.N with optional classifier
     private static final java.util.regex.Pattern LUCEE_VERSION_PATTERN =
             java.util.regex.Pattern.compile("^\\d+\\.\\d+\\.\\d+\\.\\d+.*$");
@@ -595,6 +597,12 @@ public class LuceeServerConfig {
      * final release from the Lucee Maven repository.
      */
     public static String getLuceeVersion(ServerConfig config) {
+        String pinned = getPinnedLuceeVersion(config);
+        return pinned != null ? pinned : LatestLuceeVersion.resolve();
+    }
+
+    /** The Lucee version the configuration asks for, or null when it does not name one. */
+    static String getPinnedLuceeVersion(ServerConfig config) {
         if (config != null) {
             if (config.lucee != null && config.lucee.version != null
                     && !config.lucee.version.trim().isEmpty()) {
@@ -606,7 +614,7 @@ public class LuceeServerConfig {
                 return legacy.trim();
             }
         }
-        return LatestLuceeVersion.resolve();
+        return null;
     }
 
     /**
@@ -900,6 +908,34 @@ public class LuceeServerConfig {
         objectMapper.writeValue(configFile.toFile(), config);
     }
     
+    /** Whether the file has a {@code lucee.version} key without a value, as LuCLI generates it. */
+    static boolean hasBlankLuceeVersion(Path configFile) throws IOException {
+        if (!Files.exists(configFile)) {
+            return false;
+        }
+        JsonNode version = objectMapper.readTree(configFile.toFile()).path("lucee").path("version");
+        return version.isTextual() && version.asText().isBlank();
+    }
+
+    /**
+     * Fill in the blank {@code lucee.version} of a file. Only that value is replaced in the
+     * text, so placeholders, comments and formatting stay as they are.
+     */
+    static void fillLuceeVersion(Path configFile, String version) throws IOException {
+        String json = Files.readString(configFile);
+        java.util.regex.Matcher blank = BLANK_LUCEE_VERSION.matcher(json);
+        while (blank.find()) {
+            String filled = json.substring(0, blank.start(1)) + objectMapper.writeValueAsString(version)
+                    + json.substring(blank.end(1));
+            // An environment can hold a "lucee" block too, so check that the right one was filled
+            if (version.equals(objectMapper.readTree(filled).path("lucee").path("version").asText())) {
+                Files.writeString(configFile, filled);
+                return;
+            }
+        }
+        throw new IOException("set lucee.version to \"" + version + "\" yourself");
+    }
+
     /**
      * Load environment variables from an env file in the project directory.
      * The env file is typically `.env` and should be in the same directory as lucee.json.
@@ -2124,8 +2160,10 @@ public class LuceeServerConfig {
         ServerConfig config = new ServerConfig();
         config.name = projectDir.getFileName().toString();
 
-        // Populate the new lucee block. Leave version unset so the latest final release is used until the user pins one.
+        // Populate the new lucee block. A blank version means the latest final release; the first
+        // server start fills in the version it used.
         config.lucee = new LuceeEngineConfig();
+        config.lucee.version = "";
         
         // Try to find the LuCLI home directory to check existing servers
         Path lucliHome = getLucliHome();

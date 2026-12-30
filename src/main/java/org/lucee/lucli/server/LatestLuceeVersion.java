@@ -33,10 +33,18 @@ final class LatestLuceeVersion {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Object LOCK = new Object();
 
-    private static volatile String testOverride;
+    private static volatile Resolved testOverride;
     private static volatile String memoryVersion;
     private static volatile long memoryAt;
     private static volatile String memorySource;
+    private static volatile boolean memoryConfirmed;
+
+    /**
+     * A resolved version. {@code confirmed} is true when the repository named it as the
+     * latest within {@link #CACHE_TTL_MS}, and false when it comes from an older cache or
+     * from the installed runtimes because the repository could not be reached.
+     */
+    record Resolved(String version, boolean confirmed) {}
 
     interface MetadataFetcher {
         String fetch(String url) throws IOException;
@@ -55,7 +63,11 @@ final class LatestLuceeVersion {
     }
 
     static void setResolvedForTests(String version) {
-        testOverride = version;
+        setResolvedForTests(version, true);
+    }
+
+    static void setResolvedForTests(String version, boolean confirmed) {
+        testOverride = new Resolved(version, confirmed);
     }
 
     static void clearForTests() {
@@ -63,23 +75,29 @@ final class LatestLuceeVersion {
         memoryVersion = null;
         memoryAt = 0L;
         memorySource = null;
+        memoryConfirmed = false;
     }
 
     static String resolve() {
+        return resolveLatest().version();
+    }
+
+    static Resolved resolveLatest() {
         if (testOverride != null) {
             return testOverride;
         }
-        return resolve(DownloadSettings.load(), LuceeServerConfig.getLucliHome(), null);
+        return resolveLatest(DownloadSettings.load(), LuceeServerConfig.getLucliHome(), null);
     }
 
     static String resolve(DownloadSettings settings, Path lucliHome) {
-        if (testOverride != null) {
-            return testOverride;
-        }
         return resolve(settings, lucliHome, null);
     }
 
     static String resolve(DownloadSettings settings, Path lucliHome, MetadataFetcher fetcher) {
+        return resolveLatest(settings, lucliHome, fetcher).version();
+    }
+
+    static Resolved resolveLatest(DownloadSettings settings, Path lucliHome, MetadataFetcher fetcher) {
         if (testOverride != null) {
             return testOverride;
         }
@@ -87,25 +105,26 @@ final class LatestLuceeVersion {
         long now = System.currentTimeMillis();
         synchronized (LOCK) {
             if (memoryVersion != null && source.equals(memorySource) && now - memoryAt < CACHE_TTL_MS) {
-                return memoryVersion;
+                return new Resolved(memoryVersion, memoryConfirmed);
             }
 
             String fromRepo = fetchLatestFinal(settings, source, fetcher);
             if (fromRepo != null) {
-                remember(fromRepo, source, now);
+                remember(fromRepo, source, now, true);
                 writeCache(lucliHome, fromRepo, source, now);
-                return fromRepo;
+                return new Resolved(fromRepo, true);
             }
 
             CacheEntry file = readCache(lucliHome);
             if (file != null && source.equals(file.source) && file.version != null && !file.version.isBlank()) {
-                remember(file.version, file.source, now);
-                return file.version;
+                boolean fresh = now - file.cachedAt < CACHE_TTL_MS;
+                remember(file.version, file.source, now, fresh);
+                return new Resolved(file.version, fresh);
             }
 
             String installed = newestInstalled(lucliHome);
             if (installed != null) {
-                return installed;
+                return new Resolved(installed, false);
             }
 
             throw new IllegalStateException(
@@ -161,8 +180,9 @@ final class LatestLuceeVersion {
         }
     }
 
-    private static void remember(String version, String source, long at) {
+    private static void remember(String version, String source, long at, boolean confirmed) {
         memoryVersion = version;
+        memoryConfirmed = confirmed;
         memorySource = source;
         memoryAt = at;
     }

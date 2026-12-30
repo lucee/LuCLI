@@ -333,8 +333,9 @@ public class ServerCommandHandler {
         String cfgFile = configFileName != null ? configFileName : "lucee.json";
         Path cfgPath = projectDir.resolve(cfgFile);
         boolean configFileExisted = Files.exists(cfgPath);
-        // A dry run is a preview: it must not write a default lucee.json into the project.
-        LuceeServerConfig.ServerConfig finalConfig = LuceeServerConfig.loadConfig(projectDir, cfgFile, !dryRun);
+        // A dry run is a preview and a sandbox is a throwaway server: neither may write a
+        // default lucee.json into the project.
+        LuceeServerConfig.ServerConfig finalConfig = LuceeServerConfig.loadConfig(projectDir, cfgFile, !dryRun && !sandbox);
         
         // Apply environment overrides if --env flag was provided
         if (environment != null && !environment.trim().isEmpty()) {

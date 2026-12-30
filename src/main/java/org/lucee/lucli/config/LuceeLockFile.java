@@ -232,6 +232,28 @@ public class LuceeLockFile {
     }
 
     /**
+     * Accept a change that LuCLI itself made to a configuration file, so that locks taken
+     * before the change do not report it as drift.
+     *
+     * @param oldHash hash of the file before the change; locks with another hash stay as they are
+     */
+    public void updateConfigHash(Path projectDir, String configFile, String oldHash) throws IOException {
+        if (oldHash == null || serverLocks == null) {
+            return;
+        }
+        boolean changed = false;
+        for (ServerLock lock : serverLocks.values()) {
+            if (lock != null && configFile.equals(lock.configFile) && oldHash.equals(lock.configHash)) {
+                lock.configHash = computeConfigHash(projectDir.resolve(configFile));
+                changed = true;
+            }
+        }
+        if (changed) {
+            write(projectDir.toFile());
+        }
+    }
+
+    /**
      * Compute a SHA-256 hash of the given configuration file.
      * Returns null if the file does not exist or hashing fails.
      */

@@ -1,6 +1,7 @@
 package org.lucee.lucli.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -113,5 +114,37 @@ class LatestLuceeVersionTest {
                     throw new IOException("offline");
                 }));
         assertTrue(ex.getMessage().contains("latest final Lucee version"));
+    }
+
+    @Test
+    void resolveLatest_confirmsOnlyVersionsTheRepositoryNamedRecently() throws IOException {
+        DownloadSettings settings = new DownloadSettings(
+                "https://maven.example.test",
+                DownloadSettings.DEFAULT_MAVEN_CENTRAL_URL,
+                DownloadSettings.DEFAULT_TOMCAT_VERSION,
+                DownloadSettings.ChecksumMode.OFF);
+        LatestLuceeVersion.MetadataFetcher offline = url -> {
+            throw new IOException("offline");
+        };
+        assertTrue(LatestLuceeVersion.resolveLatest(settings, tmp, url ->
+                "<metadata><versioning><versions><version>8.0.0.310</version></versions></versioning></metadata>")
+                .confirmed());
+
+        LatestLuceeVersion.clearForTests();
+        assertTrue(LatestLuceeVersion.resolveLatest(settings, tmp, offline).confirmed(), "fresh cache");
+
+        Path cache = LatestLuceeVersion.cacheFile(tmp);
+        Files.writeString(cache, Files.readString(cache).replaceAll("(\"cachedAt\"\\s*:\\s*)\\d+", "$11000"));
+        LatestLuceeVersion.clearForTests();
+        for (String source : List.of("old cache", "old cache, served from memory")) {
+            LatestLuceeVersion.Resolved old = LatestLuceeVersion.resolveLatest(settings, tmp, offline);
+            assertEquals("8.0.0.310", old.version(), source);
+            assertFalse(old.confirmed(), source);
+        }
+
+        LatestLuceeVersion.clearForTests();
+        Files.delete(cache);
+        Files.createDirectories(tmp.resolve("express").resolve("8.0.0.99"));
+        assertFalse(LatestLuceeVersion.resolveLatest(settings, tmp, offline).confirmed(), "installed runtime");
     }
 }

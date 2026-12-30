@@ -127,7 +127,7 @@ public class LuceeServerConfigTest {
         
         assertEquals(tempDir.getFileName().toString(), config.name);
         // No version is pinned on a default config; the latest final is resolved on demand.
-        assertNull(config.lucee.version);
+        assertEquals("", config.lucee.version);
         LatestLuceeVersion.setResolvedForTests("8.0.0.310");
         try {
             assertEquals("8.0.0.310", LuceeServerConfig.getLuceeVersion(config));
@@ -155,7 +155,7 @@ public class LuceeServerConfigTest {
         assertNotNull(config.environments);
         // New lucee block should be populated by default
         assertNotNull(config.lucee);
-        assertNull(config.lucee.version);
+        assertEquals("", config.lucee.version);
         assertEquals("standard", config.lucee.variant);
         assertFalse(config.urlRewrite.enabled,
             "URL rewrite should be disabled by default unless explicitly enabled");

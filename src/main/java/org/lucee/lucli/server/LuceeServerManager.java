@@ -22,6 +22,7 @@ import java.net.URI;
 import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
 
+import org.lucee.lucli.config.LuceeLockFile;
 import org.lucee.lucli.LuCLI;
 import org.lucee.lucli.deps.ExtensionDependencyInstaller;
 import org.lucee.lucli.paths.LucliPaths;
@@ -82,6 +83,48 @@ public class LuceeServerManager {
             }
         } catch (IOException ignored) {
             // Marker writes should never block startup.
+        }
+    }
+
+    /**
+     * Fill in a blank {@code lucee.version} with the version this start uses, so later starts
+     * of the project keep using it. LuCLI generates {@code lucee.json} with a blank version;
+     * a file without the key always follows the latest release and is not changed.
+     *
+     * <p>This runs before the server is launched, because a foreground server returns only
+     * when it stops. When the version stays blank, a later start fills it in.</p>
+     *
+     * @param config the effective configuration of this start; gets the same version
+     */
+    static void recordPendingLuceeVersion(LuceeServerConfig.ServerConfig config, Path projectDir,
+                                          String cfgFile, String versionOverride) {
+        // The Docker image decides which Lucee version runs, and a static server runs none
+        if (!config.enableLucee || "docker".equals(LuceeServerConfig.getEffectiveRuntime(config).type)) {
+            return;
+        }
+        Path cfgPath = projectDir.resolve(cfgFile);
+        try {
+            if (!LuceeServerConfig.hasBlankLuceeVersion(cfgPath)) {
+                return;
+            }
+            String version = versionOverride != null && !versionOverride.trim().isEmpty()
+                    ? versionOverride.trim()
+                    : LuceeServerConfig.getPinnedLuceeVersion(config);
+            if (version == null) {
+                LatestLuceeVersion.Resolved latest = LatestLuceeVersion.resolveLatest();
+                if (!latest.confirmed()) {
+                    System.err.println("Warning: Could not check for the latest Lucee version. Using " + latest.version()
+                            + "; a later start records the version in " + cfgFile + ".");
+                    return;
+                }
+                version = latest.version();
+            }
+            String oldHash = LuceeLockFile.computeConfigHash(cfgPath);
+            LuceeServerConfig.fillLuceeVersion(cfgPath, version);
+            LuceeServerConfig.setLuceeVersion(config, version);
+            LuceeLockFile.read(projectDir).updateConfigHash(projectDir, cfgFile, oldHash);
+        } catch (IOException | IllegalStateException e) {
+            System.err.println("Warning: Failed to record the Lucee version in " + cfgFile + ": " + e.getMessage());
         }
     }
 
@@ -725,9 +768,14 @@ public class LuceeServerManager {
 
         try {
 
+            // The selected environment may name a version that does not belong in the base config
+            boolean luceeVersionConfigured = LuceeServerConfig.getPinnedLuceeVersion(config) != null;
             // Apply one-shot invocation overrides in memory (never persisted).
             applyStartConfigOverrides(config, startConfigOverrides);
             persistBootstrapOverridesForNewConfig(projectDir, cfgFile, configFileCreatedFromDefaults, startConfigOverrides, versionOverride);
+            if (!luceeVersionConfigured && (envLock == null || !envLock.locked)) {
+                recordPendingLuceeVersion(config, projectDir, cfgFile, versionOverride);
+            }
             // Ensure envFile variables are reloaded for the effective startup config.
             // This is required for paths that bypass loadConfig (for example lock snapshots).
             LuceeServerConfig.reloadConfiguredEnvFile(config, projectDir, cfgFile, environment);
