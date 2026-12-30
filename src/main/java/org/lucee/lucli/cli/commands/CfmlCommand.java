@@ -1,6 +1,7 @@
 package org.lucee.lucli.cli.commands;
 
 import java.util.concurrent.Callable;
+import java.util.regex.Pattern;
 
 import org.lucee.lucli.LuCLI;
 import org.lucee.lucli.LuceeScriptEngine;
@@ -27,6 +28,9 @@ import picocli.CommandLine.Model.CommandSpec;
     }
 )
 public class CfmlCommand implements Callable<Object> {
+
+    private static final Pattern OUTPUT_CALL = Pattern.compile(
+        "[\\s(]*(writeOutput|echo|systemOutput|writeDump|dump)\\s*\\(", Pattern.CASE_INSENSITIVE);
 
     @Spec
     CommandSpec spec;
@@ -61,9 +65,17 @@ public class CfmlCommand implements Callable<Object> {
 
             // Join all parts into a single CFML expression
             String cfmlCode = String.join(" ", cfmlParts);
-            // We can capture output here if needed
-            result = LuceeScriptEngine.getInstance().eval(cfmlCode);
+            LuceeScriptEngine engine = LuceeScriptEngine.getInstance();
+            long outputBefore = engine.getOutputCount();
+            LuceeScriptEngine.UserCodeResult evaluated = engine.runUserCode(cfmlCode);
+            result = evaluated.value();
+            boolean hasOutput = engine.getOutputCount() != outputBefore;
 
+            // Print what an expression evaluates to, unless the code wrote its own output.
+            // Statements and plain assignments (x=5) never print a result.
+            if (evaluated.expression() && result != null && !hasOutput && !isOutputCall(cfmlCode, result)) {
+                System.out.println(engine.formatResult(result));
+            }
         } 
         catch (Exception e) {
             System.err.println("Error in cfml command: " + e.getMessage());
@@ -78,6 +90,11 @@ public class CfmlCommand implements Callable<Object> {
             spec.commandLine().setExecutionResult(result);
         }
         return result;
+    }
+
+    /** An output function returns true even when it wrote nothing, as in {@code writeOutput("")}. */
+    private static boolean isOutputCall(String cfmlCode, Object result) {
+        return Boolean.TRUE.equals(result) && OUTPUT_CALL.matcher(cfmlCode).lookingAt();
     }
 
 }

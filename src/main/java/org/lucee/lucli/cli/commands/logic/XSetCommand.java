@@ -78,7 +78,8 @@ public class XSetCommand implements Callable<Integer> {
     /**
      * Execute an inner command line and capture its output as a string.
      * - Picocli subcommands (cfml, modules, server, run, etc.) are executed
-     * via a local CommandLine instance with System.out/err captured.
+     * via a local CommandLine instance with System.out captured.
+     *   Errors stay on System.err, so an error message never becomes the value.
      * - All other commands are delegated to ExternalCommandProcessor.
      */
     private String executeAndCapture(String commandLine) {
@@ -99,14 +100,11 @@ public class XSetCommand implements Callable<Integer> {
             if (picocli.getSubcommands().containsKey(command)) {
                 java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
                 java.io.PrintStream originalOut = System.out;
-                java.io.PrintStream originalErr = System.err;
                 try {
                     System.setOut(new java.io.PrintStream(baos));
-                    System.setErr(new java.io.PrintStream(baos));
                     picocli.execute(parts);
                 } finally {
                     System.setOut(originalOut);
-                    System.setErr(originalErr);
                 }
                 return baos.toString().trim();
             }

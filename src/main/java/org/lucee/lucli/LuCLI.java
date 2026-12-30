@@ -2109,7 +2109,7 @@ public class LuCLI implements Callable<Integer> {
 
                 // Call Lucee directly instead of going through picocli
                 // This avoids issues with getExecutionResult() not propagating from subcommands
-                Object result = LuceeScriptEngine.getInstance().eval(cfmlCode);
+                Object result = LuceeScriptEngine.getInstance().evalUserCode(cfmlCode);
                 return new ScriptCommandResult((result != null ? result.toString() : ""), 0);
 
 

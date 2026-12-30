@@ -1,0 +1,12 @@
+// Formats the value in __lucliResult for display. Returns null when CFML has no
+// text form for it, so the caller can fall back to the Java one.
+if (isSimpleValue(__lucliResult)) {
+    return toString(__lucliResult);
+}
+if (isQuery(__lucliResult)) {
+    return "Query with " & __lucliResult.recordCount & " rows";
+}
+if (isArray(__lucliResult) || (isStruct(__lucliResult) && !isObject(__lucliResult))) {
+    return serializeJSON(__lucliResult);
+}
+return nullValue();

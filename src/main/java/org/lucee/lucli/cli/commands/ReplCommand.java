@@ -103,7 +103,7 @@ public class ReplCommand implements Callable<Integer> {
                     
                     // Execute CFML expression
                     try {
-                        Object result = engine.eval(trimmed);
+                        Object result = engine.evalUserCode(trimmed);
                         if (result != null) {
                             terminal.writer().println(result);
                         }

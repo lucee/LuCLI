@@ -2,6 +2,7 @@ package org.lucee.lucli;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -40,9 +41,34 @@ public class LuceeScriptEngine {
     
     
     private static LuceeScriptEngine instance;
+
+    /** Whitespace and comments. Possessive, so a long run of comments cannot backtrack. */
+    private static final String GAP = "(?:\\s|/\\*(?s:.*?)\\*/|//[^\\n]*(?:\\n|\\z))*+";
+    /** A semicolon, then only more semicolons, whitespace and comments. */
+    private static final String END = "(?:;" + GAP + ")++";
+
+    /**
+     * Statements that look like a variable name when they stand alone. Lucee reads the
+     * words in the second group (tags that work without attributes) as a statement only
+     * when a semicolon follows; without one, {@code query} is a variable.
+     * <p>
+     * The second group comes from Lucee 7.1.2: every name in {@code getTagList().cf} for
+     * which {@code <name>;} runs the tag instead of assigning to a variable of that name.
+     * Repeat that check when a Lucee version adds script tags.
+     */
+    private static final Pattern STATEMENT_KEYWORD = Pattern.compile(
+        GAP + "(?:(?:abort|break|continue|exit|rethrow|retry|return)" + GAP + "(?:" + END + ")?"
+        + "|(?:application|cache|collection|component|content|dump|feed|flush|header|htmlbody|htmlhead"
+        + "|httpparam|import|interface|invoke|lock|log|login|logout|loop|module|objectcache"
+        + "|processingdirective|procparam|query|queryparam|setting|silent|stopwatch|thread|throw"
+        + "|timeout|timer|trace|transaction)" + GAP + END + ")", Pattern.CASE_INSENSITIVE);
+    /** One token: a string, a comment, whitespace, a semicolon or any other character. */
+    private static final Pattern TOKEN = Pattern.compile(
+        "(?<ignorable>[;\\s]++|/\\*(?s:.*?)\\*/|//[^\\n]*+)|'[^']*+'|\"[^\"]*+\"|(?s:.)");
     private static final Object lock = new Object();
     
     private ScriptEngine engine;
+    private CountingPrintStream output;
     
     // Ensure we only perform BaseModule synchronization once per JVM
     private boolean baseModuleEnsured = false;
@@ -172,7 +198,19 @@ public class LuceeScriptEngine {
         // Timer.stop("Create ScriptEngineManager");
         
         Timer.start("Get CFML Engine by Name");
-        ScriptEngine engine = new LuceeScriptEngineFactory().getScriptEngine();
+        // Lucee keeps the System.out it finds here for everything it outputs
+        PrintStream originalOut = System.out;
+        output = new CountingPrintStream(originalOut);
+        ScriptEngine engine;
+        try {
+            System.setOut(output);
+            engine = new LuceeScriptEngineFactory().getScriptEngine();
+        } finally {
+            // Lucee installs a stream of its own when its debugger is enabled; leave that one
+            if (System.out == output) {
+                System.setOut(originalOut);
+            }
+        }
         Timer.stop("Get CFML Engine by Name");
         
         if (engine == null) {
@@ -202,6 +240,14 @@ public class LuceeScriptEngine {
     }
     
     /**
+     * How many bytes CFML code has output so far. Compare the value before and after an
+     * evaluation to find out whether the code wrote anything.
+     */
+    public long getOutputCount() {
+        return output.getCount();
+    }
+
+    /**
      * Get direct access to the underlying ScriptEngine (use with caution)
      */
     public ScriptEngine getEngine() {
@@ -216,6 +262,76 @@ public class LuceeScriptEngine {
         ensureRuntimeCwdContext();
         String preparedScript = qualifyLocalComponentInstantiations(script);
         return engine.eval(maybePrependCwdImport(preparedScript));
+    }
+
+    /**
+     * Whether the code is a single CFML expression, as opposed to a plain assignment
+     * ({@code x=5}), a declaration or one or more statements. Lucee's compiler decides: the
+     * code is compiled in expression position inside a branch that never runs. {@code imp} is
+     * the loosest binding operator, so any expression may follow it, but a plain assignment
+     * may not. Forms such as {@code x+=1} and {@code x++} are expressions.
+     */
+    public boolean isExpression(String code) {
+        String expression = stripEnd(code);
+        if (expression.isEmpty() || STATEMENT_KEYWORD.matcher(code).matches()) {
+            return false;
+        }
+        try {
+            // The line break keeps a trailing line comment from hiding the closing bracket
+            eval("if (false) { __lucliProbe = (false imp " + expression + "\n); }");
+            return true;
+        } catch (ScriptException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** The value of evaluated user code, and whether that code was a single expression. */
+    public record UserCodeResult(Object value, boolean expression) {}
+
+    /**
+     * Evaluate CFML typed by the user. Lucee compiles a statement that is only a variable
+     * reference ({@code server.lucee.version}) as a declaration that assigns an empty string
+     * to it, so an expression is evaluated with {@code return}, which only reads it.
+     * Anything else runs unchanged.
+     */
+    public UserCodeResult runUserCode(String code) throws ScriptException {
+        boolean expression = isExpression(code);
+        Object value = eval(expression ? "return " + stripEnd(code) + "\n;" : code);
+        return new UserCodeResult(value, expression);
+    }
+
+    /** {@link #runUserCode(String)} for callers that only need the value. */
+    public Object evalUserCode(String code) throws ScriptException {
+        return runUserCode(code).value();
+    }
+
+    /**
+     * Format an expression result for display: simple values as CFML would output them,
+     * arrays and structs as JSON.
+     */
+    public String formatResult(Object result) throws Exception {
+        engine.put("__lucliResult", result);
+        try {
+            Object formatted = engine.eval(readScriptTemplate("/script_engine/formatResult.cfs"));
+            return formatted != null ? formatted.toString() : String.valueOf(result);
+        } finally {
+            engine.put("__lucliResult", "");
+        }
+    }
+
+    /** The code without the semicolons, whitespace and comments that follow it. */
+    private static String stripEnd(String code) {
+        if (code == null) {
+            return "";
+        }
+        int end = 0;
+        Matcher token = TOKEN.matcher(code);
+        while (token.find()) {
+            if (token.group("ignorable") == null) {
+                end = token.end();
+            }
+        }
+        return code.substring(0, end).trim();
     }
 
 
